@@ -3592,12 +3592,31 @@ class BotSession {
                                         );
 
 
+                                    const interactiveParams =
+                                        messageContent.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+                                    let interactiveText = '';
+                                    if (typeof interactiveParams === 'string') {
+                                        try {
+                                            const payload = JSON.parse(interactiveParams);
+                                            interactiveText = payload?.id || payload?.selectedId || payload?.text || '';
+                                        } catch (_) {}
+                                    }
+
                                     const text =
                                         (
                                             messageContent.conversation ||
                                             messageContent.extendedTextMessage?.text ||
                                             messageContent.imageMessage?.caption ||
                                             messageContent.videoMessage?.caption ||
+                                            messageContent.documentMessage?.caption ||
+                                            messageContent.templateButtonReplyMessage?.selectedId ||
+                                            messageContent.templateButtonReplyMessage?.selectedDisplayText ||
+                                            messageContent.buttonsResponseMessage?.selectedButtonId ||
+                                            messageContent.buttonsResponseMessage?.selectedDisplayText ||
+                                            messageContent.listResponseMessage?.title ||
+                                            messageContent.listResponseMessage?.description ||
+                                            messageContent.listResponseMessage?.singleSelectReply?.selectedRowId ||
+                                            interactiveText ||
                                             buttonCommand ||
                                             ''
                                         ).trim();

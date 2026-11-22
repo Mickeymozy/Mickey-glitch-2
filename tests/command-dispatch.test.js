@@ -3,7 +3,7 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { invokeCommand } = require('../lib/commandInvoker');
+const { invokeCommand, extractTextFromMessage } = require('../lib/commandInvoker');
 const { parseCommandArgs } = require('../commands/checkupdates');
 const statusModulePath = require.resolve('../commands/autostatus');
 const { handleStatusUpdate, handleAutoStatus } = require('../commands/autostatus');
@@ -47,6 +47,19 @@ test('invokeCommand passes real chatId, senderId, text and message to modern han
   assert.equal(seen.text, '255612130873');
   assert.equal(seen.message, msg);
   assert.equal(seen.isSenderAdmin, true);
+});
+
+test('extractTextFromMessage supports list and button command replies', () => {
+  assert.equal(extractTextFromMessage({ message: { conversation: '.ping' } }), '.ping');
+  assert.equal(extractTextFromMessage({ message: { listResponseMessage: { singleSelectReply: { selectedRowId: '.menu' } } } }), '.menu');
+  assert.equal(extractTextFromMessage({ message: { buttonsResponseMessage: { selectedButtonId: '.alive' } } }), '.alive');
+  assert.equal(extractTextFromMessage({
+    message: {
+      interactiveResponseMessage: {
+        nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: '.stats' }) }
+      }
+    }
+  }), '.stats');
 });
 
 test('invokeCommand supports legacy handlers that receive message as third argument', async () => {

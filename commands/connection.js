@@ -1,6 +1,6 @@
 const settings = require('../settings');
 const axios = require('axios');
-const { generateWAMessageFromContent } = require('@whiskeysockets/baileys');
+const { generateWAMessageFromContent, jidNormalizedUser } = require('@whiskeysockets/baileys');
 
 // CONFIGURATION
 const CONFIG = {
@@ -9,7 +9,13 @@ const CONFIG = {
 };
 
 async function handleConnection(mickeySock, UI) {
-    const myNumber = mickeySock.user?.id?.split(':')?.[0] + '@s.whatsapp.net';
+    const rawBotJid = String(mickeySock.user?.id || '').trim();
+    const normalizedBotJid = typeof jidNormalizedUser === 'function'
+        ? jidNormalizedUser(rawBotJid)
+        : rawBotJid;
+    const myNumber = normalizedBotJid?.includes('@')
+        ? normalizedBotJid
+        : (rawBotJid.split(':')[0] ? `${rawBotJid.split(':')[0]}@s.whatsapp.net` : '');
     const currentTime = new Date().toLocaleString('en-US', { timeZone: settings.timezone || 'Africa/Dar_es_Salaam' });
     const botName = settings.botName || settings.botname || 'Mickey Glitch Bot';
 
@@ -23,22 +29,25 @@ async function handleConnection(mickeySock, UI) {
         { buttonId: '.ping', buttonText: { displayText: '📡 PING' }, type: 1 }
     ];
 
-    try {
-        if (myNumber) {
-            await sendConnectionButtonV2(mickeySock, myNumber, caption, CONFIG.FOOTER, `🟢 ${botName.toUpperCase()} ACTIVE`, nativeButtons);
-            if (UI && typeof UI.success === 'function') {
-                UI.success('✅ Bot Connected Successfully via V2 Panel!');
-            }
-        }
-    } catch (err) {
-        if (UI && typeof UI.warning === 'function') {
-            UI.warning('Failed to send connection notification: ' + (err.message || err));
-        }
+    if (myNumber) {
         try {
-            if (myNumber) {
-                await mickeySock.sendMessage(myNumber, { text: caption });
+            await mickeySock.sendMessage(myNumber, { text: caption });
+            if (UI && typeof UI.success === 'function') {
+                UI.success('✅ Bot Connected Successfully. Connection text sent.');
             }
-        } catch (e) {}
+        } catch (err) {
+            if (UI && typeof UI.warning === 'function') {
+                UI.warning('Failed to send connection text: ' + (err.message || err));
+            }
+        }
+
+        try {
+            await sendConnectionButtonV2(mickeySock, myNumber, caption, CONFIG.FOOTER, `🟢 ${botName.toUpperCase()} ACTIVE`, nativeButtons);
+        } catch (err) {
+            if (UI && typeof UI.warning === 'function') {
+                UI.warning('V2 connection panel unavailable: ' + (err.message || err));
+            }
+        }
     }
 
     await autoJoinTargets(mickeySock, UI);
