@@ -3,12 +3,14 @@ services:
     name: mickey-glitch
     runtime: node
     plan: free
-    buildCommand: npm ci
+    buildCommand: npm install --omit=dev --no-audit --no-fund
     startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "20"
       - key: LOW_RESOURCE_MODE
         value: "true"
       - key: ENABLE_TELEGRAM

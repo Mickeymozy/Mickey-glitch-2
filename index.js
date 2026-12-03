@@ -724,10 +724,12 @@ function addBotRelayNodes(options = {}) {
    GLOBAL DATA
 ========================================================= */
 
-const RUNTIME_DIR = process.env.VERCEL === '1'
+const RUNTIME_DIR = isServerless
     ? path.join('/tmp', 'mickey-glitch')
     : __dirname;
-const AUTH_DIR = path.join(RUNTIME_DIR, 'auth_info');
+const AUTH_DIR = process.env.MICKEY_AUTH_DIR
+    ? path.resolve(__dirname, process.env.MICKEY_AUTH_DIR)
+    : path.join(RUNTIME_DIR, 'auth_info');
 const DATA_DIR = ADMIN_ENV_DIR;
 const DATA_FILE = path.join(DATA_DIR, 'bot_data.json');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
@@ -2612,8 +2614,8 @@ app.get(
 app.get(
     '/health',
     (req, res) => {
-        res.status(200).json({
-            status: 'ok',
+        res.status(persistenceReady ? 200 : 503).json({
+            status: persistenceReady ? 'ok' : 'starting',
             service: 'mickey-glitch',
             uptime: Math.round(process.uptime()),
             persistence: persistenceReady ? 'ready' : 'starting'
@@ -5549,39 +5551,43 @@ const PORT =
 
 
 async function startServer() {
-    server.listen(
-        PORT,
-        HOST,
-        async () => {
+    await new Promise((resolve, reject) => {
+        const handleError = (error) => {
+            server.off('listening', handleListening);
+            reject(error);
+        };
+        const handleListening = () => {
+            server.off('error', handleError);
+            resolve();
+        };
 
-        const displayHost = process.env.PUBLIC_HOST || HOST;
-        const displayPort = PORT;
+        server.once('error', handleError);
+        server.once('listening', handleListening);
+        server.listen(PORT, HOST);
+    });
 
-        console.log(
-            `🌑 ${botBrandName} v${settings.version} Server running on ${HOST}:${PORT}`
-        );
-
-        console.log(
-            `📡 Total commands loaded: ${Object.keys(commands).length}`
-        );
-
-        console.log(
-            `🌐 Web Dashboard: http://${displayHost}:${displayPort}`
-        );
-
-        console.log(
-            `👑 Admin email configured: ${Boolean(ADMIN_EMAIL)}`
-        );
-
-        await initializePersistence();
-            await loadExistingSessions();
-            restoreScheduledBroadcasts();
-        }
+    const displayHost = process.env.PUBLIC_HOST || HOST;
+    console.log(
+        `🌑 ${botBrandName} v${settings.version} Server running on ${HOST}:${PORT}`
     );
+    console.log(`📡 Total commands loaded: ${Object.keys(commands).length}`);
+    console.log(`🌐 Web Dashboard: http://${displayHost}:${PORT}`);
+    console.log(`👑 Admin email configured: ${Boolean(ADMIN_EMAIL)}`);
+
+    try {
+        await initializePersistence();
+        await loadExistingSessions();
+        restoreScheduledBroadcasts();
+    } catch (error) {
+        console.error('[Startup] App is listening, but initialization failed:', error);
+    }
 }
 
 if (require.main === module && !isServerless) {
-    startServer();
+    startServer().catch((error) => {
+        console.error(`[Server] Failed to listen on ${HOST}:${PORT}:`, error);
+        process.exit(1);
+    });
 }
 
 function shutdown(signal) {
