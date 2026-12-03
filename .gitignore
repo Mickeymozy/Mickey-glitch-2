@@ -1,7 +1,0 @@
-.env
-.env.*
-!.env.example
-.mickey-admin-env.json
-.mickey-admin-env.json.tmp
-data/.mickey-admin-env.json
-data/.mickey-admin-env.json.tmp
