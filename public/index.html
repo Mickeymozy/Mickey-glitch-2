@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a20">
+  <title>WhatsApp Pairing | Mickeyteam Bot</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #edf3ee;
+      --muted: #9caaa8;
+      --surface: #17252a;
+      --surface-soft: #1d3033;
+      --line: #34504b;
+      --mint: #b7efce;
+      --mint-ink: #10251c;
+      --coral: #ff9a79;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+      background: radial-gradient(ellipse at 76% 10%, #234542 0, transparent 38%), linear-gradient(145deg, #0b141a, #12242a 64%, #1b302c);
+      color: var(--ink);
+      font-family: "Segoe UI", sans-serif;
+    }
+    main { width: min(100%, 480px); }
+    .masthead { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    .mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #6d9d83; border-radius: 13px; color: var(--mint); font-weight: 800; }
+    .brand { margin: 0; font-size: 15px; font-weight: 700; }
+    .brand-note { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .panel { padding: clamp(24px, 7vw, 38px); border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(155deg, rgba(29,48,51,.96), rgba(19,34,40,.96)); box-shadow: 0 24px 80px #06101288; }
+    .eyebrow { margin: 0 0 11px; color: var(--mint); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; max-width: 13ch; font-size: clamp(30px, 8vw, 42px); line-height: 1.05; }
+    .intro { margin: 15px 0 25px; color: var(--muted); line-height: 1.55; }
+    label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+    .phone-field { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 14px; border: 1px solid #46615d; border-radius: 10px; background: #101c20; }
+    .phone-field span { color: var(--mint); font-size: 14px; font-weight: 800; }
+    input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; }
+    input::placeholder { color: #748582; }
+    .hint { margin: 8px 0 18px; color: var(--muted); font-size: 12px; }
+    button { width: 100%; min-height: 52px; border: 0; border-radius: 10px; background: var(--mint); color: var(--mint-ink); cursor: pointer; font: inherit; font-weight: 800; }
+    button:hover { background: #d3f7df; }
+    button:disabled { cursor: wait; opacity: .7; }
+    .result { margin-top: 20px; }
+    .result[hidden] { display: none; }
+    .code-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border: 1px solid #68977e; border-radius: 10px; background: #0e1c1b; }
+    .code { color: var(--mint); font-family: Consolas, monospace; font-size: clamp(22px, 7vw, 30px); font-weight: 800; letter-spacing: .08em; }
+    .copy { width: auto; min-width: 78px; min-height: 40px; padding: 0 12px; border: 1px solid #709981; background: transparent; color: var(--ink); }
+    .steps { margin: 15px 0 0; padding-left: 19px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .notice { min-height: 20px; margin: 12px 0 0; color: var(--coral); font-size: 13px; }
+    .foot { margin: 18px 4px 0; color: #8b9b97; font-size: 11px; line-height: 1.5; text-align: center; }
+    @media (max-width: 360px) { .code-box { align-items: stretch; flex-direction: column; } .copy { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div class="mark" aria-hidden="true">MG</div>
+      <div>
+        <p class="brand">MICKEYTEAM BOT</p>
+        <p class="brand-note">WhatsApp device linking</p>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="page-title">
+      <p class="eyebrow">Secure pairing</p>
+      <h1 id="page-title">Link your WhatsApp</h1>
+      <p class="intro">Request a one-time pairing code for your phone number. Your number is used to create its own bot session on this server.</p>
+
+      <form id="pair-form">
+        <label for="phone">WhatsApp number</label>
+        <div class="phone-field">
+          <span aria-hidden="true">+</span>
+          <input id="phone" name="phoneNumber" inputmode="numeric" autocomplete="tel-national" maxlength="15" placeholder="2557XXXXXXXX" pattern="[0-9]{8,15}" required>
+        </div>
+        <p class="hint">Include the country code. Enter digits only, without +, spaces, or dashes.</p>
+        <button id="submit" type="submit">Get pairing code</button>
+      </form>
+
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+      <section id="result" class="result" aria-label="Pairing code" hidden>
+        <div class="code-box">
+          <output id="code" class="code"></output>
+          <button id="copy" class="copy" type="button" aria-label="Copy pairing code">Copy</button>
+        </div>
+        <ol class="steps">
+          <li>Open WhatsApp on your phone.</li>
+          <li>Go to Linked devices, then Link a device.</li>
+          <li>Choose linking with phone number and enter this code.</li>
+        </ol>
+      </section>
+    </section>
+    <p class="foot">Pair only a number you own or are authorized to manage. Keep pairing codes private.</p>
+  </main>
+  <script>
+    const form = document.querySelector('#pair-form');
+    const input = document.querySelector('#phone');
+    const submit = document.querySelector('#submit');
+    const notice = document.querySelector('#notice');
+    const result = document.querySelector('#result');
+    const codeOutput = document.querySelector('#code');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      notice.textContent = '';
+      result.hidden = true;
+      const phoneNumber = input.value.trim();
+      if (!/^\d{8,15}$/.test(phoneNumber)) {
+        notice.textContent = 'Enter 8 to 15 digits, including your country code.';
+        return;
+      }
+
+      submit.disabled = true;
+      submit.textContent = 'Requesting code…';
+      try {
+        const apiOrigin = new URLSearchParams(window.location.search).get('api');
+        let pairEndpoint = new URL('/pair', window.location.origin);
+        if (apiOrigin) {
+          const apiUrl = new URL(apiOrigin);
+          if (apiUrl.protocol !== 'https:' && apiUrl.hostname !== 'localhost') {
+            throw new Error('The pairing API must use HTTPS.');
+          }
+          pairEndpoint = new URL('/pair', apiUrl.origin);
+        }
+        const response = await fetch(pairEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phoneNumber })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not request a pairing code.');
+        codeOutput.textContent = data.code;
+        result.hidden = false;
+      } catch (error) {
+        notice.textContent = error.message || 'Connection failed. Please try again later.';
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Get pairing code';
+      }
+    });
+
+    document.querySelector('#copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(codeOutput.textContent);
+        notice.textContent = 'Pairing code copied.';
+      } catch {
+        notice.textContent = 'Select and copy the code manually.';
+      }
+    });
+  </script>
+</body>
+</html>
