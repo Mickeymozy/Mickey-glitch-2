@@ -3587,6 +3587,16 @@ class BotSession {
                                             ''
                                         ).trim();
 
+                                    const commandPrefix = String(this.commandPrefix || '.');
+                                    const isCommandText = text.startsWith(commandPrefix);
+                                    const incomingCommandName = isCommandText
+                                        ? text.slice(commandPrefix.length).trim().split(/\s+/)[0].toLowerCase()
+                                        : '';
+
+                                    if (isCommandText && incomingCommandName) {
+                                        this.sendLog(`Command received: ${incomingCommandName}`, 'info');
+                                    }
+
                                     if (!isMe && isGroup && text) {
                                         await handleLinkDetection(
                                             this.sock,
@@ -3780,7 +3790,7 @@ class BotSession {
                                         !isMe &&
                                         !isStatus &&
                                         text &&
-                                        !text.startsWith('.')
+                                        !isCommandText
                                     ) {
 
                                         const featureTasks =
@@ -3839,7 +3849,7 @@ class BotSession {
                                         !isMe &&
                                         !isGroup &&
                                         text &&
-                                        !text.startsWith('.')
+                                        !isCommandText
                                     ) {
 
                                         try {
@@ -3985,6 +3995,9 @@ class BotSession {
                                         !this.isPublic &&
                                         isGroup
                                     ) {
+                                        if (isCommandText) {
+                                            this.sendLog('Command ignored: bot is in private mode and group commands are disabled.', 'warning');
+                                        }
                                         return;
                                     }
 
@@ -4148,11 +4161,13 @@ class BotSession {
                                         !isOwner &&
                                         !isSessionUser
                                     ) {
+                                        if (isCommandText) {
+                                            this.sendLog('Command ignored: ghost mode blocks this sender.', 'warning');
+                                        }
                                         return;
                                     }
 
 
-                                    const commandPrefix = this.commandPrefix || '.';
                                     const commandNameForGuard =
                                         text.startsWith(commandPrefix)
                                             ? text
@@ -4179,6 +4194,9 @@ class BotSession {
                                             canUseModeCommand
                                         )
                                     ) {
+                                        if (isCommandText) {
+                                            this.sendLog('Command ignored: bot is in private mode and this sender is not authorized.', 'warning');
+                                        }
                                         return;
                                     }
 
@@ -4218,7 +4236,10 @@ class BotSession {
                                     if (this.commandCooldownMs && !isOwner && !isSudoUser && !isMe) {
                                         const now = Date.now();
                                         const lastCommandAt = this.commandCooldowns.get(sender) || 0;
-                                        if (now - lastCommandAt < this.commandCooldownMs) return;
+                                        if (now - lastCommandAt < this.commandCooldownMs) {
+                                            this.sendLog(`Command ignored: cooldown active for ${commandName}.`, 'warning');
+                                            return;
+                                        }
                                         this.commandCooldowns.set(sender, now);
                                     }
 
@@ -4462,9 +4483,19 @@ class BotSession {
                                                 );
                                             }
                                         }
+                                    } else {
+                                        this.sendLog(`Unknown command: ${commandName}`, 'warning');
+                                        await this.sock.sendMessage(from, {
+                                            text: `Command ${commandPrefix}${commandName} haipo. Tumia ${commandPrefix}menu kuona commands.`
+                                        }, { quoted: msg });
                                     }
 
                                 } catch (e) {
+
+                                    this.sendLog(
+                                        `Message processing failed: ${e?.message || String(e)}`,
+                                        'error'
+                                    );
 
                                     console.error(
                                         'Message Processing Error:',
