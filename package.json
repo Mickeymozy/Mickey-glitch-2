@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Multi-session WhatsApp bot using the Mickeyteam Baileys fork.",
+  "description": "Multi-session WhatsApp bot using WhiskeySockets Baileys.",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
-    "@mickeyteam/baileys": "github:Mickeymozy/Mickeyteam-baileys",
+    "@whiskeysockets/baileys": "6.7.18",
     "axios": "^1.8.4",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

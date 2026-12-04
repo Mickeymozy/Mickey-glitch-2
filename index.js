@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import fs from 'fs-extra';
 import NodeCache from 'node-cache';
-import { jidNormalizedUser, normalizeMessageContent } from '@mickeyteam/baileys';
+import { jidNormalizedUser, normalizeMessageContent } from '@whiskeysockets/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
 import { aliveCommand, menuCommand, pingCommand } from './commands/menu.js';
 import { antilinkCommand, groupCommand, hidetagCommand, memberCommand, tagallCommand } from './commands/group.js';
@@ -60,7 +60,8 @@ function sendError(res, error) {
   const status = Number(error?.output?.statusCode || error?.statusCode);
   const safeStatus = Number.isInteger(status) && status >= 400 && status < 600 ? status : 500;
   if (safeStatus >= 500) logger.error({ err: error }, 'HTTP request failed');
-  return res.status(safeStatus).json({ error: safeStatus >= 500 ? 'Request failed. Check server logs.' : error.message });
+  const message = error?.output?.payload?.message || error?.message || 'Pairing failed. Please try again.';
+  return res.status(safeStatus).json({ error: message });
 }
 
 function getSession(phoneNumber) {

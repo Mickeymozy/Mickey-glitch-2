@@ -1,6 +1,6 @@
 # Mickey Glitch
 
-Multi-session WhatsApp bot using the ESM-first `@mickeyteam/baileys` fork from GitHub.
+Multi-session WhatsApp bot using WhiskeySockets `@whiskeysockets/baileys`.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ The server exposes `POST /pair` and `GET /health`. Pairing requests are rate-lim
 - `.viewonce` / `.vv` explains that view-once media is not recovered
 - `.self`, `.public`, `.broadcast <explicit-chat-jid> <message>`, `.logout` (session owner only)
 
-Rich menu messages use the custom fork's integrated `MessageBuilder.Button`. A text fallback is sent if WhatsApp or the client does not support the interactive message.
+The bot reconnects from Baileys connection events and sends a plain-text menu compatible with the standard WhiskeySockets package.
 
 ## Hosting
 
