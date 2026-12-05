@@ -200,25 +200,59 @@ function normalizePairingPhone(value) {
 }
 
 app.get('/pair/status', (req, res) => {
-  const phoneNumber = pairStatusTokens.get(req.get('x-pair-token'));
-  if (!phoneNumber) return res.status(404).json({ error: 'Link ya status ime-expire. Omba pairing code mpya.' });
+  const job = pairStatusTokens.get(req.get('x-pair-token'));
+  if (!job) return res.status(404).json({ error: 'Link ya status ime-expire. Omba pairing code mpya.' });
+  const { phoneNumber } = job;
   const session = sessions.get(phoneNumber);
-  if (!session) return res.status(404).json({ error: 'Session ya pairing haijapatikana. Omba code mpya.' });
-
-  const registered = Boolean(session.authState?.creds?.registered);
-  const expiresAt = session.pairingExpiresAt || 0;
+  const registered = Boolean(session?.authState?.creds?.registered);
+  const expiresAt = session?.pairingExpiresAt || job.expiresAt || 0;
   res.set('Cache-Control', 'no-store');
   return res.json({
-    status: session.status,
-    reason: session.connectionReason,
+    phase: job.phase,
+    error: job.error,
+    code: job.code || session?.pairingCode || null,
+    status: session?.status || 'starting',
+    reason: session?.connectionReason || null,
     registered,
-    connected: registered && session.status === 'connected',
-    reconnectInSeconds: session.reconnectAt ? Math.max(0, Math.ceil((session.reconnectAt - Date.now()) / 1000)) : 0,
+    connected: registered && session?.status === 'connected',
+    reconnectInSeconds: session?.reconnectAt ? Math.max(0, Math.ceil((session.reconnectAt - Date.now()) / 1000)) : 0,
     expiresAt,
     expiresInSeconds: Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
-    expired: Boolean(session.pairingCode && expiresAt <= Date.now() && !registered)
+    expired: Boolean((job.code || session?.pairingCode) && expiresAt <= Date.now() && !registered)
   });
 });
+
+function updatePairingJob(statusToken, updates) {
+  const job = pairStatusTokens.get(statusToken);
+  if (job) pairStatusTokens.set(statusToken, { ...job, ...updates });
+}
+
+async function beginPairing(phoneNumber, statusToken) {
+  try {
+    updatePairingJob(statusToken, { phase: 'starting' });
+    const session = getSession(phoneNumber);
+    if (session.authState?.creds?.registered) {
+      if (session.status !== 'logged-out') throw Object.assign(new Error('Namba hii tayari imeunganishwa kwenye server.'), { statusCode: 409 });
+      await session.resetAuthForPairing();
+    }
+    await session.start();
+    if (session.authState?.creds?.registered) throw Object.assign(new Error('Namba hii tayari imeunganishwa kwenye server.'), { statusCode: 409 });
+
+    updatePairingJob(statusToken, { phase: 'requesting-code' });
+    const code = await session.requestPairingCode();
+    if (!code) throw Object.assign(new Error('WhatsApp imerudisha session iliyokwishaunganishwa.'), { statusCode: 409 });
+
+    const expiresAt = session.pairingExpiresAt || Date.now() + 180000;
+    updatePairingJob(statusToken, { phase: 'waiting-for-link', code, expiresAt });
+  } catch (error) {
+    phoneRateLimit.del(`phone:${phoneNumber}`);
+    logger.error({ err: error }, 'Pairing job failed');
+    updatePairingJob(statusToken, {
+      phase: 'error',
+      error: error?.output?.payload?.message || error?.message || 'Pairing imeshindikana. Jaribu tena.'
+    });
+  }
+}
 
 app.post('/pair', async (req, res) => {
   const phoneNumber = normalizePairingPhone(req.body?.phoneNumber || req.body?.phone);
@@ -235,28 +269,11 @@ app.post('/pair', async (req, res) => {
   pairRateLimit.set(ipKey, true);
   phoneRateLimit.set(`phone:${phoneNumber}`, true);
 
-  try {
-    const session = getSession(phoneNumber);
-    if (session.authState?.creds?.registered) {
-      if (session.status !== 'logged-out') {
-        return res.status(409).json({ error: 'This number already has a linked session on this server.' });
-      }
-      await session.resetAuthForPairing();
-    }
-    await session.start();
-    if (session.authState?.creds?.registered) {
-      return res.status(409).json({ error: 'This number already has a linked session on this server.' });
-    }
-    const code = await session.requestPairingCode();
-    if (!code) return res.status(409).json({ error: 'This number is already paired.' });
-    const statusToken = randomUUID();
-    pairStatusTokens.set(statusToken, phoneNumber);
-    res.set('Cache-Control', 'no-store');
-    return res.json({ phoneNumber, code, statusToken, expiresInSeconds: 180 });
-  } catch (error) {
-    phoneRateLimit.del(`phone:${phoneNumber}`);
-    return sendError(res, error);
-  }
+  const statusToken = randomUUID();
+  pairStatusTokens.set(statusToken, { phoneNumber, phase: 'queued', code: null, error: null, expiresAt: 0 });
+  res.set('Cache-Control', 'no-store');
+  res.status(202).json({ statusToken });
+  void beginPairing(phoneNumber, statusToken);
 });
 
 async function restoreSessions() {

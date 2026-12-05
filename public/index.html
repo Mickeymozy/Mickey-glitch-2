@@ -133,6 +133,17 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Imeshindikana kusoma hali ya pairing.');
+        if (data.error || data.phase === 'error') {
+          pairStatus.textContent = data.error || 'WhatsApp imekataa ombi la pairing.';
+          pairStatus.dataset.state = 'error';
+          clearInterval(statusTimer);
+          return;
+        }
+        if (data.code) {
+          codeOutput.textContent = data.code;
+          result.hidden = false;
+          notice.textContent = '';
+        }
         if (data.connected) {
           pairStatus.textContent = 'Imeunganishwa kikamilifu. Bot iko online.';
           pairStatus.dataset.state = 'success';
@@ -151,8 +162,17 @@
         } else if (data.registered) {
           pairStatus.textContent = 'Simu ime-link. Bot inaanzisha session, subiri kidogo…';
           pairStatus.dataset.state = 'success';
+        } else if (data.phase === 'queued' || data.phase === 'starting') {
+          pairStatus.textContent = 'Bot inaanzisha socket ya WhatsApp…';
+          pairStatus.dataset.state = 'waiting';
+        } else if (data.phase === 'requesting-code') {
+          pairStatus.textContent = 'WhatsApp imeunganishwa. Inaomba custom pairing code…';
+          pairStatus.dataset.state = 'waiting';
+        } else if (data.phase === 'waiting-for-link') {
+          pairStatus.textContent = `Weka code kwenye WhatsApp. Muda uliobaki: ${data.expiresInSeconds}s.`;
+          pairStatus.dataset.state = 'waiting';
         } else {
-          pairStatus.textContent = `Inasubiri uweke code kwenye WhatsApp. Muda uliobaki: ${data.expiresInSeconds}s.`;
+          pairStatus.textContent = `Inasubiri hali ya WhatsApp… ${data.status || ''}`;
           pairStatus.dataset.state = 'waiting';
         }
       } catch (error) {
@@ -180,12 +200,12 @@
       }
 
       submit.disabled = true;
-      submit.textContent = 'Inaomba code…';
+      submit.textContent = 'Inaanzisha pairing…';
       notice.dataset.state = 'waiting';
-      notice.textContent = 'Inaunganisha na WhatsApp, subiri hadi sekunde 65…';
+      notice.textContent = 'Ombi limeanza. Ukurasa utaonyesha progress na pairing code hapa.';
       try {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 65000);
+        const timeout = setTimeout(() => controller.abort(), 15000);
         let response;
         try {
           response = await fetch(pairApiUrl('/pair'), {
@@ -198,17 +218,13 @@
           clearTimeout(timeout);
         }
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Imeshindikana kuomba pairing code.');
-        codeOutput.textContent = data.code;
-        result.hidden = false;
-        pairStatus.textContent = 'Code imetengenezwa. Iweke kwenye WhatsApp ili kuunganisha simu.';
-        pairStatus.dataset.state = 'waiting';
+        if (!response.ok) throw new Error(data.error || 'Imeshindikana kuanzisha pairing.');
         if (!data.statusToken) throw new Error('Server haikurudisha status token. Jaribu tena.');
         await checkPairingStatus(data.statusToken);
-        statusTimer = setInterval(() => checkPairingStatus(data.statusToken), 3000);
+        statusTimer = setInterval(() => checkPairingStatus(data.statusToken), 2000);
       } catch (error) {
         notice.textContent = error.name === 'AbortError'
-          ? 'WhatsApp haijajibu ndani ya sekunde 65. Jaribu tena; kama inaendelea, kagua internet/firewall ya VPS.'
+          ? 'Server haikujibu ndani ya sekunde 15. Angalia muunganisho wa website na ujaribu tena.'
           : error.message || 'Muunganisho umeshindikana. Jaribu tena.';
         notice.dataset.state = 'error';
       } finally {
