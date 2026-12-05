@@ -19,14 +19,14 @@ npm start
 
 Open `http://localhost:3000`. Enter a phone number with country code using digits only. Pair it in WhatsApp under **Linked devices**. Each phone gets its own directory under `sessions/`; keep that directory private and on persistent storage. Do not commit credentials from it.
 
-The server exposes `POST /pair` and `GET /health`. Pairing requests are rate-limited by IP and phone number. Configure `HOST`, `PORT`, and `SESSION_DIR` in the environment. If running behind exactly one trusted reverse proxy, set `TRUST_PROXY=1` so Express can read the original client IP.
+The server exposes `POST /pair`, token-protected `GET /pair/status`, and `GET /health`. The pairing page accepts international numbers and normalizes Tanzanian numbers entered with a leading `0`; it shows code expiry and connection status. Pairing requests are rate-limited by IP and phone number. Configure `HOST`, `PORT`, and `SESSION_DIR` in the environment. If running behind exactly one trusted reverse proxy, set `TRUST_PROXY=1` so Express can read the original client IP.
 
 ## Commands
 
 - `.menu` / `.help`, `.ping`, `.alive`
 - `.tagall`, `.hidetag` (group admins only)
 - `.kick`, `.add`, `.promote`, `.demote` (group admins only)
-- `.group open|close`, `.antilink on|off` (group admins only)
+- `.group open|close`, `.antilink on|off`, `.setgname`, `.setgdesc`, `.setgpp` (group admins only)
 - `.sticker` / `.s` on a regular image, `.toimg` when replying to a regular sticker
 - `.viewonce` / `.vv` explains that view-once media is not recovered
 - `.self`, `.public`, `.broadcast <explicit-chat-jid> <message>`, `.logout` (session owner only)

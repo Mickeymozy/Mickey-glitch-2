@@ -1,3 +1,5 @@
+import { downloadContentFromMessage } from '@whiskeysockets/baileys';
+
 function requireGroupAdmin(ctx) {
   if (!ctx.isGroup) throw new Error('This command works only in a WhatsApp group.');
   if (!ctx.isAdmin) throw new Error('Only group admins can use this command.');
@@ -61,4 +63,34 @@ export async function memberCommand(ctx) {
   const target = targetJid(ctx);
   await ctx.sock.groupParticipantsUpdate(ctx.chatId, [target], action);
   return ctx.reply(`${ctx.command} request sent for @${target.split('@')[0]}.`);
+}
+
+export async function groupManageCommand(ctx) {
+  requireGroupAdmin(ctx);
+  const value = ctx.args.join(' ').trim();
+
+  if (ctx.command === 'setgname') {
+    if (!value) throw new Error('Tumia .setgname <jina jipya>.');
+    await ctx.sock.groupUpdateSubject(ctx.chatId, value);
+    return ctx.reply('Jina la group limebadilishwa.');
+  }
+
+  if (ctx.command === 'setgdesc') {
+    if (!value) throw new Error('Tumia .setgdesc <maelezo mapya>.');
+    await ctx.sock.groupUpdateDescription(ctx.chatId, value);
+    return ctx.reply('Maelezo ya group yamebadilishwa.');
+  }
+
+  if (ctx.command === 'setgpp') {
+    const quoted = ctx.message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    const imageMessage = quoted?.imageMessage || quoted?.stickerMessage;
+    if (!imageMessage) throw new Error('Jibu picha au sticker kwa .setgpp.');
+    const stream = await downloadContentFromMessage(imageMessage, 'image');
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    await ctx.sock.updateProfilePicture(ctx.chatId, Buffer.concat(chunks));
+    return ctx.reply('Picha ya group imebadilishwa.');
+  }
+
+  throw new Error('Command ya group haijulikani.');
 }

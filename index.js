@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import fs from 'fs-extra';
@@ -7,7 +8,7 @@ import NodeCache from 'node-cache';
 import { jidNormalizedUser, normalizeMessageContent } from '@whiskeysockets/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
 import { aliveCommand, menuCommand, pingCommand } from './commands/menu.js';
-import { antilinkCommand, groupCommand, hidetagCommand, memberCommand, tagallCommand } from './commands/group.js';
+import { antilinkCommand, groupCommand, groupManageCommand, hidetagCommand, memberCommand, tagallCommand } from './commands/group.js';
 import { stickerCommand, toImageCommand } from './commands/sticker.js';
 import { viewOnceCommand } from './commands/viewonce.js';
 import { ownerCommand } from './commands/owner.js';
@@ -25,12 +26,14 @@ const app = express();
 const sessions = new Map();
 const pairRateLimit = new NodeCache({ stdTTL: 15, checkperiod: 30, maxKeys: 10000 });
 const phoneRateLimit = new NodeCache({ stdTTL: 90, checkperiod: 30, maxKeys: 10000 });
+const pairStatusTokens = new NodeCache({ stdTTL: 240, checkperiod: 60, maxKeys: 10000 });
 
 const commands = new Map([
   ['menu', menuCommand], ['help', menuCommand],
   ['ping', pingCommand], ['alive', aliveCommand],
   ['tagall', tagallCommand], ['hidetag', hidetagCommand],
   ['group', groupCommand], ['antilink', antilinkCommand],
+  ['setgname', groupManageCommand], ['setgdesc', groupManageCommand], ['setgpp', groupManageCommand],
   ['kick', memberCommand], ['add', memberCommand], ['promote', memberCommand], ['demote', memberCommand],
   ['sticker', stickerCommand], ['s', stickerCommand], ['toimg', toImageCommand],
   ['vv', viewOnceCommand], ['viewonce', viewOnceCommand],
@@ -48,8 +51,8 @@ app.use('/pair', (req, res, next) => {
   if (origin === requestOrigin) return next();
   if (!WEB_ORIGIN || origin !== WEB_ORIGIN) return res.sendStatus(403);
   res.set('Access-Control-Allow-Origin', WEB_ORIGIN);
-  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, X-Pair-Token');
   res.vary('Origin');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   return next();
@@ -189,8 +192,34 @@ async function handleIncomingMessage(session, message) {
 app.get('/', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 app.get('/health', (_req, res) => res.json({ status: 'ok', uptime: Math.floor(process.uptime()), activeSessions: sessions.size }));
 
+function normalizePairingPhone(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 10 && digits.startsWith('0')) return `255${digits.slice(1)}`;
+  if (digits.length === 9 && /^[67]/.test(digits)) return `255${digits}`;
+  return digits;
+}
+
+app.get('/pair/status', (req, res) => {
+  const phoneNumber = pairStatusTokens.get(req.get('x-pair-token'));
+  if (!phoneNumber) return res.status(404).json({ error: 'Link ya status ime-expire. Omba pairing code mpya.' });
+  const session = sessions.get(phoneNumber);
+  if (!session) return res.status(404).json({ error: 'Session ya pairing haijapatikana. Omba code mpya.' });
+
+  const registered = Boolean(session.authState?.creds?.registered);
+  const expiresAt = session.pairingExpiresAt || 0;
+  res.set('Cache-Control', 'no-store');
+  return res.json({
+    status: session.status,
+    registered,
+    connected: registered && session.status === 'connected',
+    expiresAt,
+    expiresInSeconds: Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
+    expired: Boolean(session.pairingCode && expiresAt <= Date.now() && !registered)
+  });
+});
+
 app.post('/pair', async (req, res) => {
-  const phoneNumber = String(req.body?.phoneNumber || req.body?.phone || '').trim();
+  const phoneNumber = normalizePairingPhone(req.body?.phoneNumber || req.body?.phone);
   if (!/^\d{8,15}$/.test(phoneNumber)) {
     return res.status(400).json({ error: 'Enter 8 to 15 digits only, including country code. Do not use +, spaces, or dashes.' });
   }
@@ -218,7 +247,10 @@ app.post('/pair', async (req, res) => {
     }
     const code = await session.requestPairingCode();
     if (!code) return res.status(409).json({ error: 'This number is already paired.' });
-    return res.json({ phoneNumber, code, expiresInSeconds: 150 });
+    const statusToken = randomUUID();
+    pairStatusTokens.set(statusToken, phoneNumber);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ phoneNumber, code, statusToken, expiresInSeconds: 180 });
   } catch (error) {
     phoneRateLimit.del(`phone:${phoneNumber}`);
     return sendError(res, error);
@@ -254,6 +286,7 @@ async function shutdown(signal, exitCode = 0) {
   for (const session of sessions.values()) session.stop();
   pairRateLimit.close();
   phoneRateLimit.close();
+  pairStatusTokens.close();
   server.close(() => process.exit(exitCode));
   setTimeout(() => process.exit(exitCode || 1), 10000).unref();
 }
