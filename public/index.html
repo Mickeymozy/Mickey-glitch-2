@@ -223,9 +223,22 @@
         await checkPairingStatus(data.statusToken);
         statusTimer = setInterval(() => checkPairingStatus(data.statusToken), 2000);
       } catch (error) {
-        notice.textContent = error.name === 'AbortError'
-          ? 'Server haikujibu ndani ya sekunde 15. Angalia muunganisho wa website na ujaribu tena.'
-          : error.message || 'Muunganisho umeshindikana. Jaribu tena.';
+        if (error.name === 'AbortError') {
+          const healthController = new AbortController();
+          const healthTimeout = setTimeout(() => healthController.abort(), 3000);
+          try {
+            const healthResponse = await fetch(pairApiUrl('/health'), { cache: 'no-store', signal: healthController.signal });
+            notice.textContent = healthResponse.ok
+              ? 'Backend inapatikana, lakini /pair haikujibu. Inawezekana VPS ina code ya zamani. Fanya git pull kisha restart PM2.'
+              : `Backend imejibu HTTP ${healthResponse.status}; hakikisha URL ya API inaelekea kwenye bot server sahihi.`;
+          } catch {
+            notice.textContent = 'Backend ya pairing haipatikani. Kagua API URL, port, firewall na reverse proxy ya VPS.';
+          } finally {
+            clearTimeout(healthTimeout);
+          }
+        } else {
+          notice.textContent = error.message || 'Muunganisho umeshindikana. Jaribu tena.';
+        }
         notice.dataset.state = 'error';
       } finally {
         submit.disabled = false;
