@@ -1,6 +1,6 @@
 # Mickey Glitch
 
-Multi-session WhatsApp bot using WhiskeySockets `@whiskeysockets/baileys`.
+Multi-session WhatsApp bot using the Mickeyteam Baileys fork, including fixed custom pairing code support.
 
 ## Requirements
 

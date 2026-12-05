@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import fs from 'fs-extra';
 import NodeCache from 'node-cache';
-import { jidNormalizedUser, normalizeMessageContent } from '@whiskeysockets/baileys';
+import { jidNormalizedUser, normalizeMessageContent } from '@mickeyteam/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
 import { aliveCommand, menuCommand, pingCommand } from './commands/menu.js';
 import { antilinkCommand, groupCommand, groupManageCommand, hidetagCommand, memberCommand, tagallCommand } from './commands/group.js';

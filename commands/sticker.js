@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { downloadMediaMessage, normalizeMessageContent } from '@whiskeysockets/baileys';
+import { downloadMediaMessage, normalizeMessageContent } from '@mickeyteam/baileys';
 
 const VIEW_ONCE_KEYS = new Set(['viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension']);
 

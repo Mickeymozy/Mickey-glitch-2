@@ -1,4 +1,4 @@
-import { downloadContentFromMessage } from '@whiskeysockets/baileys';
+import { downloadContentFromMessage } from '@mickeyteam/baileys';
 
 function requireGroupAdmin(ctx) {
   if (!ctx.isGroup) throw new Error('This command works only in a WhatsApp group.');

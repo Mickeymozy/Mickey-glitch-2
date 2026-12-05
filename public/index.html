@@ -181,12 +181,22 @@
 
       submit.disabled = true;
       submit.textContent = 'Inaomba code…';
+      notice.dataset.state = 'waiting';
+      notice.textContent = 'Inaunganisha na WhatsApp, subiri hadi sekunde 65…';
       try {
-        const response = await fetch(pairApiUrl('/pair'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phoneNumber })
-        });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 65000);
+        let response;
+        try {
+          response = await fetch(pairApiUrl('/pair'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber }),
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Imeshindikana kuomba pairing code.');
         codeOutput.textContent = data.code;
@@ -197,7 +207,10 @@
         await checkPairingStatus(data.statusToken);
         statusTimer = setInterval(() => checkPairingStatus(data.statusToken), 3000);
       } catch (error) {
-        notice.textContent = error.message || 'Muunganisho umeshindikana. Jaribu tena.';
+        notice.textContent = error.name === 'AbortError'
+          ? 'WhatsApp haijajibu ndani ya sekunde 65. Jaribu tena; kama inaendelea, kagua internet/firewall ya VPS.'
+          : error.message || 'Muunganisho umeshindikana. Jaribu tena.';
+        notice.dataset.state = 'error';
       } finally {
         submit.disabled = false;
         submit.textContent = 'Omba pairing code';
