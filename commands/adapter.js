@@ -9,7 +9,7 @@ const COMMANDS = [
   '.group open|close', '.antilink on|off', '.setgname', '.setgdesc', '.setgpp',
   '.tagall', '.hidetag', '.kick', '.add', '.promote', '.demote',
   '.sticker / .s', '.toimg', '.viewonce / .vv',
-  '.self', '.public', '.broadcast', '.logout'
+  '.self', '.public', '.broadcast', '.logout', '.addcmd'
 ];
 
 function quotedMessage(message) {

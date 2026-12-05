@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import fs from 'fs-extra';
 import NodeCache from 'node-cache';
+import { createCustomCommandManager } from './commands/customCommands.js';
 import { jidNormalizedUser, normalizeMessageContent } from '@mickeyteam/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
 import {
@@ -51,6 +52,11 @@ const commands = new Map([
   ['owner', ownerCommand], ['ownercmd', ownerCommand],
   ['self', ownerCommand], ['public', ownerCommand], ['broadcast', ownerCommand], ['logout', ownerCommand]
 ]);
+const customCommands = createCustomCommandManager({
+  commands,
+  directory: path.join(__dirname, 'commands', 'custom')
+});
+commands.set('addcmd', customCommands.command);
 
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
@@ -184,6 +190,7 @@ async function handleIncomingMessage(session, message) {
     prefix,
     command,
     args,
+    argsText: argumentText.trim(),
     mentions,
     reply
   };
@@ -313,6 +320,8 @@ async function restoreSessions() {
     session.start().catch((error) => logger.error({ err: error, phoneNumber: entry.name }, 'Session restore failed'));
   }
 }
+
+await customCommands.load();
 
 const server = app.listen(PORT, HOST, () => {
   logger.info({ host: HOST, port: PORT }, 'HTTP server listening');
