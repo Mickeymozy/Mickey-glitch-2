@@ -7,11 +7,21 @@ import fs from 'fs-extra';
 import NodeCache from 'node-cache';
 import { jidNormalizedUser, normalizeMessageContent } from '@mickeyteam/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
-import { aliveCommand, menuCommand, pingCommand } from './commands/menu.js';
-import { antilinkCommand, groupCommand, groupManageCommand, hidetagCommand, memberCommand, tagallCommand } from './commands/group.js';
-import { stickerCommand, toImageCommand } from './commands/sticker.js';
-import { viewOnceCommand } from './commands/viewonce.js';
-import { ownerCommand } from './commands/owner.js';
+import {
+  aliveCommand,
+  antilinkCommand,
+  groupCommand,
+  groupManageCommand,
+  hidetagCommand,
+  memberCommand,
+  menuCommand,
+  ownerCommand,
+  pingCommand,
+  stickerCommand,
+  tagallCommand,
+  toImageCommand,
+  viewOnceCommand
+} from './commands/adapter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -38,6 +48,7 @@ const commands = new Map([
   ['kick', memberCommand], ['add', memberCommand], ['promote', memberCommand], ['demote', memberCommand],
   ['sticker', stickerCommand], ['s', stickerCommand], ['toimg', toImageCommand],
   ['vv', viewOnceCommand], ['viewonce', viewOnceCommand],
+  ['owner', ownerCommand], ['ownercmd', ownerCommand],
   ['self', ownerCommand], ['public', ownerCommand], ['broadcast', ownerCommand], ['logout', ownerCommand]
 ]);
 
