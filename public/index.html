@@ -134,7 +134,9 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Imeshindikana kusoma hali ya pairing.');
         if (data.error || data.phase === 'error') {
-          pairStatus.textContent = data.error || 'WhatsApp imekataa ombi la pairing.';
+          pairStatus.textContent = data.requestId
+            ? `${data.error || 'WhatsApp imekataa ombi la pairing.'} (ID: ${data.requestId})`
+            : data.error || 'WhatsApp imekataa ombi la pairing.';
           pairStatus.dataset.state = 'error';
           clearInterval(statusTimer);
           return;
@@ -228,9 +230,12 @@
           const healthTimeout = setTimeout(() => healthController.abort(), 3000);
           try {
             const healthResponse = await fetch(pairApiUrl('/health'), { cache: 'no-store', signal: healthController.signal });
-            notice.textContent = healthResponse.ok
-              ? 'Backend inapatikana, lakini /pair haikujibu. Inawezekana VPS ina code ya zamani. Fanya git pull kisha restart PM2.'
-              : `Backend imejibu HTTP ${healthResponse.status}; hakikisha URL ya API inaelekea kwenye bot server sahihi.`;
+            const healthData = await healthResponse.json().catch(() => ({}));
+            notice.textContent = healthResponse.ok && healthData.pairingBuild === 'pairing-async-v2'
+              ? 'Backend mpya inapatikana lakini ombi la pairing halikujibu. Jaribu tena; kama linaendelea, wasiliana na admin ukitumia Request ID inayoonekana kwenye ujumbe.'
+              : healthResponse.ok
+                ? 'Backend inapatikana lakini ni build ya zamani. Sasisha repo kwenye VPS na restart PM2.'
+                : `Backend imejibu HTTP ${healthResponse.status}; hakikisha URL ya API inaelekea kwenye bot server sahihi.`;
           } catch {
             notice.textContent = 'Backend ya pairing haipatikani. Kagua API URL, port, firewall na reverse proxy ya VPS.';
           } finally {

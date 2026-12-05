@@ -15,6 +15,7 @@ import { ownerCommand } from './commands/owner.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const PAIRING_BUILD = 'pairing-async-v2';
 const SESSION_DIR = path.resolve(__dirname, process.env.SESSION_DIR || 'sessions');
 const HOST = process.env.HOST || '0.0.0.0';
 const WEB_ORIGIN = String(process.env.WEB_ORIGIN || '').replace(/\/$/, '');
@@ -57,14 +58,21 @@ app.use('/pair', (req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   return next();
 });
-app.use(express.static(PUBLIC_DIR, { etag: true, maxAge: '1h' }));
+app.use(express.static(PUBLIC_DIR, {
+  etag: true,
+  maxAge: 0,
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
+  }
+}));
 
 function sendError(res, error) {
   const status = Number(error?.output?.statusCode || error?.statusCode);
   const safeStatus = Number.isInteger(status) && status >= 400 && status < 600 ? status : 500;
-  if (safeStatus >= 500) logger.error({ err: error }, 'HTTP request failed');
+  const requestId = randomUUID();
+  if (safeStatus >= 500) logger.error({ err: error, requestId }, 'HTTP request failed');
   const message = error?.output?.payload?.message || error?.message || 'Pairing failed. Please try again.';
-  return res.status(safeStatus).json({ error: message });
+  return res.status(safeStatus).json({ error: message, requestId });
 }
 
 function getSession(phoneNumber) {
@@ -190,7 +198,12 @@ async function handleIncomingMessage(session, message) {
 }
 
 app.get('/', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
-app.get('/health', (_req, res) => res.json({ status: 'ok', uptime: Math.floor(process.uptime()), activeSessions: sessions.size }));
+app.get('/health', (_req, res) => res.json({
+  status: 'ok',
+  pairingBuild: PAIRING_BUILD,
+  uptime: Math.floor(process.uptime()),
+  activeSessions: sessions.size
+}));
 
 function normalizePairingPhone(value) {
   const digits = String(value || '').replace(/\D/g, '');
@@ -246,9 +259,11 @@ async function beginPairing(phoneNumber, statusToken) {
     updatePairingJob(statusToken, { phase: 'waiting-for-link', code, expiresAt });
   } catch (error) {
     phoneRateLimit.del(`phone:${phoneNumber}`);
-    logger.error({ err: error }, 'Pairing job failed');
+    const requestId = randomUUID();
+    logger.error({ err: error, requestId }, 'Pairing job failed');
     updatePairingJob(statusToken, {
       phase: 'error',
+      requestId,
       error: error?.output?.payload?.message || error?.message || 'Pairing imeshindikana. Jaribu tena.'
     });
   }
