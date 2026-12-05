@@ -41,7 +41,7 @@ const pairStatusTokens = new NodeCache({ stdTTL: 240, checkperiod: 60, maxKeys: 
 
 const commands = new Map([
   ['menu', menuCommand], ['help', menuCommand],
-  ['ping', pingCommand], ['alive', aliveCommand],
+  ['ping', pingCommand], ['alive', aliveCommand], ['stats', aliveCommand],
   ['tagall', tagallCommand], ['hidetag', hidetagCommand],
   ['group', groupCommand], ['antilink', antilinkCommand],
   ['setgname', groupManageCommand], ['setgdesc', groupManageCommand], ['setgpp', groupManageCommand],
