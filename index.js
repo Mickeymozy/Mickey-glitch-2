@@ -210,8 +210,10 @@ app.get('/pair/status', (req, res) => {
   res.set('Cache-Control', 'no-store');
   return res.json({
     status: session.status,
+    reason: session.connectionReason,
     registered,
     connected: registered && session.status === 'connected',
+    reconnectInSeconds: session.reconnectAt ? Math.max(0, Math.ceil((session.reconnectAt - Date.now()) / 1000)) : 0,
     expiresAt,
     expiresInSeconds: Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
     expired: Boolean(session.pairingCode && expiresAt <= Date.now() && !registered)

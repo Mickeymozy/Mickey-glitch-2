@@ -137,6 +137,13 @@
           pairStatus.textContent = 'Imeunganishwa kikamilifu. Bot iko online.';
           pairStatus.dataset.state = 'success';
           clearInterval(statusTimer);
+        } else if (data.status === 'logged-out') {
+          pairStatus.textContent = `WhatsApp imekataa session (${data.reason || 'logged-out'}). Omba code mpya na ujaribu tena.`;
+          pairStatus.dataset.state = 'error';
+          clearInterval(statusTimer);
+        } else if (data.status === 'reconnecting') {
+          pairStatus.textContent = `Muunganisho umekatika (${data.reason || 'network'}). Bot inajaribu tena ndani ya sekunde ${data.reconnectInSeconds || 1}…`;
+          pairStatus.dataset.state = 'waiting';
         } else if (data.expired) {
           pairStatus.textContent = 'Code ime-expire. Omba code mpya na ujaribu tena.';
           pairStatus.dataset.state = 'error';
