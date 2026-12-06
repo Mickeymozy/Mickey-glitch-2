@@ -8,21 +8,6 @@ import NodeCache from 'node-cache';
 import { createCustomCommandManager } from './commands/customCommands.js';
 import { jidNormalizedUser, normalizeMessageContent } from '@mickeyteam/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
-import {
-  aliveCommand,
-  antilinkCommand,
-  groupCommand,
-  groupManageCommand,
-  hidetagCommand,
-  memberCommand,
-  menuCommand,
-  ownerCommand,
-  pingCommand,
-  stickerCommand,
-  tagallCommand,
-  toImageCommand,
-  viewOnceCommand
-} from './commands/adapter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -40,23 +25,34 @@ const pairRateLimit = new NodeCache({ stdTTL: 15, checkperiod: 30, maxKeys: 1000
 const phoneRateLimit = new NodeCache({ stdTTL: 90, checkperiod: 30, maxKeys: 10000 });
 const pairStatusTokens = new NodeCache({ stdTTL: 240, checkperiod: 60, maxKeys: 10000 });
 
-const commands = new Map([
-  ['menu', menuCommand], ['help', menuCommand],
-  ['ping', pingCommand], ['alive', aliveCommand], ['stats', aliveCommand],
-  ['tagall', tagallCommand], ['hidetag', hidetagCommand],
-  ['group', groupCommand], ['antilink', antilinkCommand],
-  ['setgname', groupManageCommand], ['setgdesc', groupManageCommand], ['setgpp', groupManageCommand],
-  ['kick', memberCommand], ['add', memberCommand], ['promote', memberCommand], ['demote', memberCommand],
-  ['sticker', stickerCommand], ['s', stickerCommand], ['toimg', toImageCommand],
-  ['vv', viewOnceCommand], ['viewonce', viewOnceCommand],
-  ['owner', ownerCommand], ['ownercmd', ownerCommand],
-  ['self', ownerCommand], ['public', ownerCommand], ['broadcast', ownerCommand], ['logout', ownerCommand]
-]);
+const commands = new Map();
 const customCommands = createCustomCommandManager({
   commands,
   directory: path.join(__dirname, 'commands', 'custom')
 });
-commands.set('addcmd', customCommands.command);
+async function reloadCommandModules() {
+  const version = randomUUID();
+  const [adapter, updater] = await Promise.all([
+    import(new URL(`./commands/adapter.js?version=${version}`, import.meta.url)),
+    import(new URL(`./commands/update.js?version=${version}`, import.meta.url))
+  ]);
+  const bindings = [
+    [['menu', 'help'], adapter.menuCommand],
+    [['ping'], adapter.pingCommand], [['alive', 'stats'], adapter.aliveCommand],
+    [['tagall'], adapter.tagallCommand], [['hidetag'], adapter.hidetagCommand],
+    [['group'], adapter.groupCommand], [['antilink'], adapter.antilinkCommand],
+    [['setgname', 'setgdesc', 'setgpp'], adapter.groupManageCommand],
+    [['kick', 'add', 'promote', 'demote'], adapter.memberCommand],
+    [['sticker', 's'], adapter.stickerCommand], [['toimg'], adapter.toImageCommand],
+    [['vv', 'viewonce'], adapter.viewOnceCommand],
+    [['owner', 'ownercmd', 'self', 'public', 'broadcast', 'logout'], adapter.ownerCommand]
+  ];
+  for (const [names, handler] of bindings) {
+    for (const name of names) commands.set(name, handler);
+  }
+  commands.set('update', updater.updateCommand);
+  commands.set('addcmd', customCommands.command);
+}
 
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
@@ -192,7 +188,8 @@ async function handleIncomingMessage(session, message) {
     args,
     argsText: argumentText.trim(),
     mentions,
-    reply
+    reply,
+    reloadCommands: reloadCommandModules
   };
 
   if (isGroup && session.antiLinkGroups.has(chatId) && !isAdmin && /(https?:\/\/|www\.|chat\.whatsapp\.com\/)/i.test(text)) {
@@ -321,6 +318,7 @@ async function restoreSessions() {
   }
 }
 
+await reloadCommandModules();
 await customCommands.load();
 
 const server = app.listen(PORT, HOST, () => {

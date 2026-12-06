@@ -30,9 +30,10 @@ The server exposes `POST /pair`, token-protected `GET /pair/status`, and `GET /h
 - `.sticker` / `.s` on a regular image, `.toimg` when replying to a regular sticker
 - `.viewonce` / `.vv` explains that view-once media is not recovered
 - `.self`, `.public`, `.broadcast <explicit-chat-jid> <message>`, `.logout` (session owner only)
+- `.update` (session owner only; command modules hot-reload without restarting WhatsApp sessions)
 - `.addcmd create <name> | <title> | <body> | <footer>`, `.addcmd run <name>`, `.addcmd list`, `.addcmd delete <name>` (owner-only safe message templates)
 
-The bot reconnects from Baileys connection events and sends a plain-text menu compatible with the standard WhiskeySockets package.
+The bot reconnects from Baileys connection events and sends a plain-text menu compatible with the standard WhiskeySockets package. `.update` applies the latest repository files and reloads command modules in-process; changes to the bootstrap or installed dependencies still require a normal restart.
 
 ## Hosting
 

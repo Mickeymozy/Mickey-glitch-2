@@ -1,9 +1,10 @@
 
-const fs = require('fs-extra');
-const path = require('path');
-const os = require('os');
-const axios = require('axios');
-const AdmZip = require('adm-zip');
+import fs from 'fs-extra';
+import path from 'node:path';
+import os from 'node:os';
+import axios from 'axios';
+import AdmZip from 'adm-zip';
+import { fileURLToPath } from 'node:url';
 
 const CONFIG = {
     REPO: 'Mickeymozy/Mickey-glitch-2',
@@ -254,18 +255,23 @@ function applyUpdate(stageDir, projectDir, backupDir) {
     }
 }
 
-async function updateCommand(sock, chatId, message) {
+export async function updateCommand(ctx) {
+    const { sock, chatId, message } = ctx;
+
+    if (!ctx.isOwner || ctx.isGroup) {
+        throw new Error('.update inapatikana kwa owner kupitia private chat tu.');
+    }
+
     if (updateRunning) {
         return sock.sendMessage(chatId, {
             text: '_⏳ Update nyingine inaendelea. Subiri._'
         });
     }
 
-    if (!message?.key?.fromMe) return;
 
     updateRunning = true;
 
-    const projectDir = process.cwd();
+    const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const workDir = path.join(
         os.tmpdir(),
         `mickey-update-${process.pid}`
@@ -312,6 +318,8 @@ async function updateCommand(sock, chatId, message) {
             backupDir
         );
 
+        await ctx.reloadCommands();
+
         // Save update information without replacing existing data
         const versionDir = path.join(projectDir, 'data');
 
@@ -342,18 +350,11 @@ async function updateCommand(sock, chatId, message) {
                 `_📦 Mafaili: ${extracted} yameondolewa, ${result.updated} yamesasishwa_\n` +
                 `_🔖 Commit: ${sha.slice(0, 12)}_\n\n` +
                 '_🛡️ Session, database, settings na .env vimehifadhiwa._\n\n' +
-                '_🔄 Bot ita-restart kiotomatiki ndani ya sekunde 5._'
+                '_⚡ Commands zimepakiwa upya bila restart ya bot._\n' +
+                '_Mabadiliko ya index.js au dependencies yanahitaji restart ya kawaida._'
         });
 
-        console.log('[MICKEY UPDATE] Restart scheduled in 5 seconds.');
-
-        setTimeout(() => {
-            console.log('[MICKEY UPDATE] Restarting process.');
-            process.exit(1);
-        }, 5000);
-
-        // No automatic session deletion
-        // No automatic WhatsApp logout
+        console.log('[MICKEY UPDATE] Command modules reloaded without process restart.');
 
     } catch (error) {
         console.error('[MICKEY UPDATE ERROR]', error);
@@ -379,5 +380,3 @@ async function updateCommand(sock, chatId, message) {
         updateRunning = false;
     }
 }
-
-module.exports = updateCommand;
