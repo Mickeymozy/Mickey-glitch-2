@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import fs from 'fs-extra';
 import NodeCache from 'node-cache';
+import { AccountStore } from './lib/accountStore.js';
 import { createCustomCommandManager } from './commands/customCommands.js';
 import { jidNormalizedUser, normalizeMessageContent } from '@mickeyteam/baileys';
 import { BotSession, logger } from './lib/baileysWrapper.js';
@@ -21,8 +22,10 @@ const configuredMaxSessions = Number.parseInt(process.env.MAX_SESSIONS || '', 10
 const MAX_SESSIONS = Number.isInteger(configuredMaxSessions) && configuredMaxSessions > 0 ? configuredMaxSessions : 20;
 const app = express();
 const sessions = new Map();
+const accountStore = new AccountStore(path.join(SESSION_DIR, 'accounts.sqlite'));
 const pairRateLimit = new NodeCache({ stdTTL: 15, checkperiod: 30, maxKeys: 10000 });
 const phoneRateLimit = new NodeCache({ stdTTL: 90, checkperiod: 30, maxKeys: 10000 });
+const authRateLimit = new NodeCache({ stdTTL: 900, checkperiod: 60, maxKeys: 10000 });
 const pairStatusTokens = new NodeCache({ stdTTL: 240, checkperiod: 60, maxKeys: 10000 });
 
 const commands = new Map();
@@ -42,7 +45,9 @@ async function reloadCommandModules() {
     [['tagall'], adapter.tagallCommand], [['hidetag'], adapter.hidetagCommand],
     [['group'], adapter.groupCommand], [['antilink'], adapter.antilinkCommand],
     [['setgname', 'setgdesc', 'setgpp'], adapter.groupManageCommand],
+    [['mute'], adapter.muteCommand], [['unmute'], adapter.unmuteCommand],
     [['kick', 'add', 'promote', 'demote'], adapter.memberCommand],
+    [['getpp'], adapter.getProfilePictureCommand], [['poll'], adapter.pollCommand], [['weather'], adapter.weatherCommand],
     [['sticker', 's'], adapter.stickerCommand], [['toimg'], adapter.toImageCommand],
     [['vv', 'viewonce'], adapter.viewOnceCommand],
     [['owner', 'ownercmd', 'self', 'public', 'broadcast', 'logout'], adapter.ownerCommand]
@@ -57,7 +62,7 @@ async function reloadCommandModules() {
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
 app.use(express.json({ limit: '8kb' }));
-app.use('/pair', (req, res, next) => {
+app.use(['/pair', '/account'], (req, res, next) => {
   const origin = req.get('origin');
   if (!origin) return next();
   const forwardedProtocol = process.env.TRUST_PROXY === '1' ? req.get('x-forwarded-proto')?.split(',')[0] : null;
@@ -66,7 +71,7 @@ app.use('/pair', (req, res, next) => {
   if (!WEB_ORIGIN || origin !== WEB_ORIGIN) return res.sendStatus(403);
   res.set('Access-Control-Allow-Origin', WEB_ORIGIN);
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type, X-Pair-Token');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, X-Pair-Token, Authorization');
   res.vary('Origin');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   return next();
@@ -94,8 +99,14 @@ function getSession(phoneNumber) {
 
   session = new BotSession(phoneNumber, {
     onMessage: handleIncomingMessage,
-    onStatus: ({ phoneNumber: number, status, reason }) => logger.info({ phoneNumber: number, status, reason }, 'Session state changed'),
-    onLogout: (number) => sessions.delete(number)
+    onStatus: ({ phoneNumber: number, status, reason }) => {
+      try { accountStore.setBotStatus(number, status); } catch (error) { logger.warn({ err: error }, 'Could not update account bot status'); }
+      logger.info({ phoneNumber: number, status, reason }, 'Session state changed');
+    },
+    onLogout: (number) => {
+      try { accountStore.setBotStatus(number, 'logged-out'); } catch (error) { logger.warn({ err: error }, 'Could not update account bot logout'); }
+      sessions.delete(number);
+    }
   });
   sessions.set(phoneNumber, session);
   return session;
@@ -220,6 +231,55 @@ app.get('/health', (_req, res) => res.json({
   activeSessions: sessions.size
 }));
 
+function requestAccount(req) {
+  const token = (req.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
+  return token ? accountStore.authenticate(token) : null;
+}
+
+function authRateAllowed(req, action) {
+  const key = `${action}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+  const attempts = authRateLimit.get(key) || 0;
+  if (attempts >= 10) return false;
+  authRateLimit.set(key, attempts + 1);
+  return true;
+}
+
+function sendAccountSession(res, result) {
+  res.set('Cache-Control', 'no-store');
+  return res.json({ token: result.token, expiresAt: result.expiresAt, account: result.account });
+}
+
+app.post('/account/register', (req, res) => {
+  if (!authRateAllowed(req, 'register')) return res.status(429).json({ error: 'Subiri sekunde chache kisha ujaribu tena.' });
+  try {
+    return sendAccountSession(res, accountStore.register(req.body?.email, req.body?.password));
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+app.post('/account/login', (req, res) => {
+  if (!authRateAllowed(req, 'login')) return res.status(429).json({ error: 'Subiri sekunde chache kisha ujaribu tena.' });
+  try {
+    return sendAccountSession(res, accountStore.login(req.body?.email, req.body?.password));
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+app.get('/account/me', (req, res) => {
+  const account = requestAccount(req);
+  if (!account) return res.status(401).json({ error: 'Ingia kwenye account yako kwanza.' });
+  res.set('Cache-Control', 'no-store');
+  return res.json({ account });
+});
+
+app.post('/account/logout', (req, res) => {
+  const token = (req.get('authorization') || '').match(/^Bearer\s+(.+)$/i)?.[1];
+  if (token) accountStore.logout(token);
+  return res.sendStatus(204);
+});
+
 function normalizePairingPhone(value) {
   const digits = String(value || '').replace(/\D/g, '');
   if (digits.length === 10 && digits.startsWith('0')) return `255${digits.slice(1)}`;
@@ -234,11 +294,15 @@ app.get('/pair/status', (req, res) => {
   const session = sessions.get(phoneNumber);
   const registered = Boolean(session?.authState?.creds?.registered);
   const expiresAt = session?.pairingExpiresAt || job.expiresAt || 0;
+  const expired = Boolean((job.code || session?.pairingCode) && expiresAt <= Date.now() && !registered);
+  if (expired && job.accountId) accountStore.setBotStatus(phoneNumber, 'expired');
+  const account = job.accountId ? accountStore.getAccount(job.accountId) : null;
   res.set('Cache-Control', 'no-store');
   return res.json({
     phase: job.phase,
     error: job.error,
     code: job.code || session?.pairingCode || null,
+    account,
     status: session?.status || 'starting',
     reason: session?.connectionReason || null,
     registered,
@@ -246,7 +310,7 @@ app.get('/pair/status', (req, res) => {
     reconnectInSeconds: session?.reconnectAt ? Math.max(0, Math.ceil((session.reconnectAt - Date.now()) / 1000)) : 0,
     expiresAt,
     expiresInSeconds: Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
-    expired: Boolean((job.code || session?.pairingCode) && expiresAt <= Date.now() && !registered)
+    expired
   });
 });
 
@@ -255,7 +319,7 @@ function updatePairingJob(statusToken, updates) {
   if (job) pairStatusTokens.set(statusToken, { ...job, ...updates });
 }
 
-async function beginPairing(phoneNumber, statusToken) {
+async function beginPairing(accountId, phoneNumber, statusToken) {
   try {
     updatePairingJob(statusToken, { phase: 'starting' });
     const session = getSession(phoneNumber);
@@ -271,9 +335,11 @@ async function beginPairing(phoneNumber, statusToken) {
     if (!code) throw Object.assign(new Error('WhatsApp imerudisha session iliyokwishaunganishwa.'), { statusCode: 409 });
 
     const expiresAt = session.pairingExpiresAt || Date.now() + 180000;
+    accountStore.setBotStatus(phoneNumber, 'waiting-for-link');
     updatePairingJob(statusToken, { phase: 'waiting-for-link', code, expiresAt });
   } catch (error) {
     phoneRateLimit.del(`phone:${phoneNumber}`);
+    try { accountStore.refundFailedPair(accountId, phoneNumber); } catch (refundError) { logger.error({ err: refundError }, 'Pairing refund failed'); }
     const requestId = randomUUID();
     logger.error({ err: error, requestId }, 'Pairing job failed');
     updatePairingJob(statusToken, {
@@ -285,6 +351,8 @@ async function beginPairing(phoneNumber, statusToken) {
 }
 
 app.post('/pair', async (req, res) => {
+  const account = requestAccount(req);
+  if (!account) return res.status(401).json({ error: 'Ingia kwenye account yako kabla ya ku-pair.' });
   const phoneNumber = normalizePairingPhone(req.body?.phoneNumber || req.body?.phone);
   if (!/^\d{8,15}$/.test(phoneNumber)) {
     return res.status(400).json({ error: 'Enter 8 to 15 digits only, including country code. Do not use +, spaces, or dashes.' });
@@ -296,14 +364,20 @@ app.post('/pair', async (req, res) => {
   const ipKey = `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
   if (pairRateLimit.has(ipKey)) return res.status(429).json({ error: 'Please wait before requesting another pairing code.' });
   if (phoneRateLimit.has(`phone:${phoneNumber}`)) return res.status(429).json({ error: 'A code was requested for this number recently. Wait before retrying.' });
+  let chargedAccount;
+  try {
+    chargedAccount = accountStore.reservePair(account.id, phoneNumber);
+  } catch (error) {
+    return sendError(res, error);
+  }
   pairRateLimit.set(ipKey, true);
   phoneRateLimit.set(`phone:${phoneNumber}`, true);
 
   const statusToken = randomUUID();
-  pairStatusTokens.set(statusToken, { phoneNumber, phase: 'queued', code: null, error: null, expiresAt: 0 });
+  pairStatusTokens.set(statusToken, { phoneNumber, accountId: account.id, phase: 'queued', code: null, error: null, expiresAt: 0 });
   res.set('Cache-Control', 'no-store');
-  res.status(202).json({ statusToken });
-  void beginPairing(phoneNumber, statusToken);
+  res.status(202).json({ statusToken, account: chargedAccount });
+  void beginPairing(account.id, phoneNumber, statusToken);
 });
 
 async function restoreSessions() {
@@ -338,7 +412,9 @@ async function shutdown(signal, exitCode = 0) {
   for (const session of sessions.values()) session.stop();
   pairRateLimit.close();
   phoneRateLimit.close();
+  authRateLimit.close();
   pairStatusTokens.close();
+  accountStore.close();
   server.close(() => process.exit(exitCode));
   setTimeout(() => process.exit(exitCode || 1), 10000).unref();
 }

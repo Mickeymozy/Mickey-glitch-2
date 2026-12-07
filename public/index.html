@@ -40,6 +40,7 @@
     .intro { margin: 15px 0 25px; color: var(--muted); line-height: 1.55; }
     label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
     .phone-field { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 14px; border: 1px solid #46615d; border-radius: 10px; background: #101c20; }
+    .text-field { display: block; width: 100%; height: 52px; margin: 0 0 14px; padding: 0 14px; border: 1px solid #46615d; border-radius: 9px; background: #101c20; color: var(--ink); font: inherit; }
     .phone-field span { color: var(--mint); font-size: 14px; font-weight: 800; }
     input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; }
     input::placeholder { color: #748582; }
@@ -47,6 +48,13 @@
     button { width: 100%; min-height: 52px; border: 0; border-radius: 10px; background: var(--mint); color: var(--mint-ink); cursor: pointer; font: inherit; font-weight: 800; }
     button:hover { background: #d3f7df; }
     button:disabled { cursor: wait; opacity: .7; }
+    button.secondary { margin-top: 10px; border: 1px solid #709981; background: transparent; color: var(--ink); }
+    .account-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+    .account-metric { padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: #101c20; }
+    .account-metric strong { display: block; color: var(--mint); font-size: 20px; }
+    .account-metric span { color: var(--muted); font-size: 11px; }
+    .bot-list { display: grid; gap: 8px; margin: 12px 0 20px; padding: 0; list-style: none; }
+    .bot-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 12px; }
     .result { margin-top: 20px; }
     .result[hidden] { display: none; }
     .pair-status { margin: 14px 0 0; padding: 11px 13px; border: 1px solid #46615d; border-radius: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -74,8 +82,32 @@
     <section class="panel" aria-labelledby="page-title">
       <p class="eyebrow">WhatsApp salama</p>
       <h1 id="page-title">Unganisha WhatsApp</h1>
-      <p class="intro">Omba code ya kuunganisha simu yako na bot. Code ni ya matumizi moja na ita-expire baada ya dakika tatu.</p>
+      <p class="intro">Ingia kwenye account yako, kisha tumia coins kuunganisha WhatsApp bots zako.</p>
 
+      <section id="auth-panel" aria-labelledby="auth-title">
+        <h2 id="auth-title">Ingia</h2>
+        <form id="auth-form">
+          <label for="account-email">Email</label>
+          <input class="text-field" id="account-email" type="email" autocomplete="email" maxlength="254" required>
+          <label for="account-password">Password</label>
+          <input class="text-field" id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+          <button id="auth-submit" type="submit">Ingia</button>
+        </form>
+        <button id="auth-toggle" class="secondary" type="button">Tengeneza account mpya</button>
+        <p id="auth-notice" class="notice" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="account-panel" hidden aria-label="Account yako">
+        <p id="account-email-label" class="hint"></p>
+        <div class="account-summary">
+          <div class="account-metric"><strong id="coin-balance">0</strong><span>Coins (pair = 50)</span></div>
+          <div class="account-metric"><strong id="bot-slots">0 / 2</strong><span>Bots zilizo active</span></div>
+        </div>
+        <ul id="bot-list" class="bot-list"></ul>
+        <button id="account-logout" class="secondary" type="button">Toka kwenye account</button>
+      </section>
+
+      <section id="pair-panel" hidden>
       <form id="pair-form">
         <label for="phone">Namba ya WhatsApp</label>
         <div class="phone-field">
@@ -99,17 +131,28 @@
         </ol>
         <p id="pair-status" class="pair-status" role="status" aria-live="polite"></p>
       </section>
+      </section>
     </section>
     <p class="foot">Pair only a number you own or are authorized to manage. Keep pairing codes private.</p>
   </main>
   <script>
     const form = document.querySelector('#pair-form');
+    const authForm = document.querySelector('#auth-form');
+    const authPanel = document.querySelector('#auth-panel');
+    const accountPanel = document.querySelector('#account-panel');
+    const pairPanel = document.querySelector('#pair-panel');
+    const authToggle = document.querySelector('#auth-toggle');
+    const authSubmit = document.querySelector('#auth-submit');
+    const authNotice = document.querySelector('#auth-notice');
     const input = document.querySelector('#phone');
     const submit = document.querySelector('#submit');
     const notice = document.querySelector('#notice');
     const result = document.querySelector('#result');
     const codeOutput = document.querySelector('#code');
     const pairStatus = document.querySelector('#pair-status');
+    const accountTokenKey = 'mickey-account-token';
+    let accountToken = sessionStorage.getItem(accountTokenKey) || '';
+    let authMode = 'login';
     let statusTimer;
 
     function pairApiUrl(path) {
@@ -122,6 +165,90 @@
       return new URL(path, apiUrl.origin);
     }
 
+    function renderAccount(account) {
+      document.querySelector('#account-email-label').textContent = account.email;
+      document.querySelector('#coin-balance').textContent = String(account.coins);
+      document.querySelector('#bot-slots').textContent = `${account.activeBots} / ${account.maxBots}`;
+      const botList = document.querySelector('#bot-list');
+      botList.replaceChildren();
+      for (const bot of account.bots || []) {
+        const item = document.createElement('li');
+        item.textContent = `${bot.phoneNumber} · ${bot.status}`;
+        botList.append(item);
+      }
+      authPanel.hidden = true;
+      accountPanel.hidden = false;
+      pairPanel.hidden = false;
+    }
+
+    function clearAccount() {
+      accountToken = '';
+      sessionStorage.removeItem(accountTokenKey);
+      authPanel.hidden = false;
+      accountPanel.hidden = true;
+      pairPanel.hidden = true;
+      clearInterval(statusTimer);
+    }
+
+    async function refreshAccount() {
+      if (!accountToken) return clearAccount();
+      const response = await fetch(pairApiUrl('/account/me'), {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${accountToken}` }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return clearAccount();
+      renderAccount(data.account);
+    }
+
+    authToggle.addEventListener('click', () => {
+      authMode = authMode === 'login' ? 'register' : 'login';
+      document.querySelector('#auth-title').textContent = authMode === 'login' ? 'Ingia' : 'Tengeneza account';
+      authSubmit.textContent = authMode === 'login' ? 'Ingia' : 'Jisajili na upokee coins 100';
+      authToggle.textContent = authMode === 'login' ? 'Tengeneza account mpya' : 'Nina account tayari';
+      document.querySelector('#account-password').autocomplete = authMode === 'login' ? 'current-password' : 'new-password';
+      authNotice.textContent = authMode === 'register' ? 'Password iwe na herufi/tarakimu angalau 12.' : '';
+    });
+
+    authForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      authSubmit.disabled = true;
+      authNotice.dataset.state = 'waiting';
+      authNotice.textContent = authMode === 'register' ? 'Inatengeneza account…' : 'Inaingia…';
+      try {
+        const response = await fetch(pairApiUrl(`/account/${authMode}`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.querySelector('#account-email').value,
+            password: document.querySelector('#account-password').value
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Imeshindikana kuingia.');
+        accountToken = data.token;
+        sessionStorage.setItem(accountTokenKey, accountToken);
+        renderAccount(data.account);
+        authNotice.textContent = '';
+      } catch (error) {
+        authNotice.dataset.state = 'error';
+        authNotice.textContent = error.message || 'Imeshindikana kuingia.';
+      } finally {
+        authSubmit.disabled = false;
+      }
+    });
+
+    document.querySelector('#account-logout').addEventListener('click', async () => {
+      try {
+        await fetch(pairApiUrl('/account/logout'), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accountToken}` }
+        });
+      } finally {
+        clearAccount();
+      }
+    });
+
     let statusRequestPending = false;
     async function checkPairingStatus(statusToken) {
       if (statusRequestPending) return;
@@ -133,6 +260,7 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Imeshindikana kusoma hali ya pairing.');
+        if (data.account) renderAccount(data.account);
         if (data.error || data.phase === 'error') {
           pairStatus.textContent = data.requestId
             ? `${data.error || 'WhatsApp imekataa ombi la pairing.'} (ID: ${data.requestId})`
@@ -212,7 +340,7 @@
         try {
           response = await fetch(pairApiUrl('/pair'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accountToken}` },
             body: JSON.stringify({ phoneNumber }),
             signal: controller.signal
           });
@@ -222,6 +350,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Imeshindikana kuanzisha pairing.');
         if (!data.statusToken) throw new Error('Server haikurudisha status token. Jaribu tena.');
+        if (data.account) renderAccount(data.account);
         await checkPairingStatus(data.statusToken);
         statusTimer = setInterval(() => checkPairingStatus(data.statusToken), 2000);
       } catch (error) {
@@ -258,6 +387,11 @@
       } catch {
         notice.textContent = 'Chagua code kisha uinakili mwenyewe.';
       }
+    });
+
+    refreshAccount().catch((error) => {
+      clearAccount();
+      authNotice.textContent = error.message || 'Ingia tena kwenye account yako.';
     });
   </script>
 </body>

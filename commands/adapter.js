@@ -6,9 +6,9 @@ import { AIRich, ButtonV2 } from '../lib/messagebuilder.js';
 
 const COMMANDS = [
   '.menu / .help', '.alive / .stats', '.ping', '.owner',
-  '.group open|close', '.antilink on|off', '.setgname', '.setgdesc', '.setgpp',
-  '.tagall', '.hidetag', '.kick', '.add', '.promote', '.demote',
-  '.sticker / .s', '.toimg', '.viewonce / .vv',
+  '.group open|close', '.antilink on|off', '.setgname', '.setgdesc', '.setgpp', '.mute', '.unmute',
+  '.tagall', '.hidetag', '.kick', '.add', '.promote', '.demote', '.getpp',
+  '.poll', '.weather', '.sticker / .s', '.toimg', '.viewonce / .vv',
   '.self', '.public', '.broadcast', '.logout', '.addcmd', '.update'
 ];
 
@@ -184,6 +184,73 @@ export async function groupManageCommand(ctx) {
     return ctx.reply('Picha ya group imebadilishwa.');
   }
   throw new Error('Group command haijulikani.');
+}
+
+export async function muteCommand(ctx) {
+  requireGroupAdmin(ctx);
+  await ctx.sock.groupSettingUpdate(ctx.chatId, 'announcement');
+  return ctx.reply('Group imefungwa kwa members; admins pekee wanaweza kutuma ujumbe. Tumia .unmute kuifungua.');
+}
+
+export async function unmuteCommand(ctx) {
+  requireGroupAdmin(ctx);
+  await ctx.sock.groupSettingUpdate(ctx.chatId, 'not_announcement');
+  return ctx.reply('Group imefunguliwa kwa members.');
+}
+
+export async function getProfilePictureCommand(ctx) {
+  const rawNumber = String(ctx.args[0] || '').replace(/\D/g, '');
+  const target = ctx.mentions[0] || (rawNumber ? `${rawNumber}@s.whatsapp.net` : ctx.senderJid);
+  const imageUrl = await ctx.sock.profilePictureUrl(target, 'image');
+  return ctx.sock.sendMessage(ctx.chatId, {
+    image: { url: imageUrl },
+    caption: `Picha ya profile ya @${target.split('@')[0]}`,
+    mentions: [target]
+  }, { quoted: ctx.message });
+}
+
+export async function pollCommand(ctx) {
+  const [question = '', ...values] = ctx.argsText.split('|').map((value) => value.trim());
+  const options = values.filter(Boolean);
+  if (!question || options.length < 2 || options.length > 12) {
+    throw new Error('Tumia .poll Swali | Chaguo 1 | Chaguo 2 (hadi chaguo 12).');
+  }
+  if (new Set(options.map((value) => value.toLocaleLowerCase())).size !== options.length) {
+    throw new Error('Kila chaguo la poll lazima liwe tofauti.');
+  }
+  return ctx.sock.sendMessage(ctx.chatId, {
+    poll: { name: question, values: options, selectableCount: 1 }
+  }, { quoted: ctx.message });
+}
+
+export async function weatherCommand(ctx) {
+  const city = ctx.argsText.trim();
+  if (!city) throw new Error('Tumia .weather <mji>, mfano .weather Dar es Salaam.');
+  const geoUrl = new URL('https://geocoding-api.open-meteo.com/v1/search');
+  geoUrl.search = new URLSearchParams({ name: city, count: '1', language: 'en', format: 'json' });
+  const geoResponse = await fetch(geoUrl, { signal: AbortSignal.timeout(10000) });
+  if (!geoResponse.ok) throw new Error(`Huduma ya hali ya hewa imejibu HTTP ${geoResponse.status}.`);
+  const location = (await geoResponse.json()).results?.[0];
+  if (!location) throw new Error(`Mji "${city}" haujapatikana.`);
+
+  const weatherUrl = new URL('https://api.open-meteo.com/v1/forecast');
+  weatherUrl.search = new URLSearchParams({
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
+    timezone: 'auto'
+  });
+  const weatherResponse = await fetch(weatherUrl, { signal: AbortSignal.timeout(10000) });
+  if (!weatherResponse.ok) throw new Error(`Hali ya hewa haipatikani sasa (HTTP ${weatherResponse.status}).`);
+  const current = (await weatherResponse.json()).current;
+  if (!current) throw new Error('Hakuna taarifa ya hali ya hewa kwa sasa.');
+  return ctx.reply([
+    `Hali ya hewa: ${location.name}, ${location.country || ''}`,
+    `Joto: ${current.temperature_2m}°C (linahisiwa ${current.apparent_temperature}°C)`,
+    `Unyevu: ${current.relative_humidity_2m}%`,
+    `Upepo: ${current.wind_speed_10m} km/h`,
+    `Weather code: ${current.weather_code}`
+  ].join('\n'));
 }
 
 export async function stickerCommand(ctx) {

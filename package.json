@@ -17,6 +17,7 @@
     "@hapi/boom": "^10.0.1",
     "@mickeyteam/baileys": "github:Mickeymozy/Mickeyteam-baileys",
     "axios": "^1.8.4",
+    "better-sqlite3": "^12.2.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "fs-extra": "^11.3.0",
