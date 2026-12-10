@@ -1,140 +1,506 @@
 <!doctype html>
-<html lang="en">
+<html lang="sw">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101a20">
+  <meta name="theme-color" content="#080f14">
   <title>WhatsApp Pairing | Mickeyteam Bot</title>
   <style>
+    /* ═══════════════════════════════════════════
+       CSS VARIABLES & RESET
+    ═══════════════════════════════════════════ */
     :root {
       color-scheme: dark;
-      --ink: #edf3ee;
-      --muted: #9caaa8;
-      --surface: #17252a;
-      --surface-soft: #1d3033;
-      --line: #34504b;
-      --mint: #b7efce;
-      --mint-ink: #10251c;
-      --coral: #ff9a79;
+      --bg-dark: #080f14;
+      --bg-panel: rgba(16, 28, 32, 0.65);
+      --ink: #e2f2e9;
+      --muted: #8ea8a2;
+      --primary: #b7efce;
+      --primary-hover: #d3f7df;
+      --primary-glow: rgba(183, 239, 206, 0.4);
+      --danger: #ff6b6b;
+      --danger-glow: rgba(255, 107, 107, 0.2);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(183, 239, 206, 0.5);
+      --font-main: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', Consolas, monospace;
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
       min-height: 100vh;
-      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background-color: var(--bg-dark);
+      color: var(--ink);
+      font-family: var(--font-main);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ═══════════════════════════════════════════
+       ANIMATED BACKGROUND (ORBS)
+    ═══════════════════════════════════════════ */
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      z-index: -1;
+      opacity: 0.6;
+      animation: float 10s infinite ease-in-out alternate;
+    }
+    .orb-1 { width: 300px; height: 300px; background: #1b453a; top: -10%; right: -5%; animation-delay: 0s; }
+    .orb-2 { width: 250px; height: 250px; background: #123a45; bottom: -10%; left: -5%; animation-delay: -5s; }
+
+    @keyframes float {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-30px, 30px) scale(1.1); }
+    }
+
+    /* ═══════════════════════════════════════════
+       LAYOUT & PANEL
+    ═══════════════════════════════════════════ */
+    main { width: 100%; max-width: 460px; z-index: 10; }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      animation: fadeInDown 0.6s ease-out;
+    }
+
+    .mark {
+      width: 48px;
+      height: 48px;
       display: grid;
       place-items: center;
-      padding: 28px 18px;
-      background: radial-gradient(ellipse at 76% 10%, #234542 0, transparent 38%), linear-gradient(145deg, #0b141a, #12242a 64%, #1b302c);
-      color: var(--ink);
-      font-family: "Segoe UI", sans-serif;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(183, 239, 206, 0.2), rgba(183, 239, 206, 0.05));
+      border: 1px solid var(--border-focus);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 0 20px var(--primary-glow);
     }
-    main { width: min(100%, 480px); }
-    .masthead { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
-    .mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #6d9d83; border-radius: 13px; color: var(--mint); font-weight: 800; }
-    .brand { margin: 0; font-size: 15px; font-weight: 700; }
-    .brand-note { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-    .panel { padding: clamp(24px, 7vw, 38px); border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(155deg, rgba(29,48,51,.96), rgba(19,34,40,.96)); box-shadow: 0 24px 80px #06101288; }
-    .eyebrow { margin: 0 0 11px; color: var(--mint); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-    h1 { margin: 0; max-width: 13ch; font-size: clamp(30px, 8vw, 42px); line-height: 1.05; }
-    .intro { margin: 15px 0 25px; color: var(--muted); line-height: 1.55; }
-    label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
-    .phone-field { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 14px; border: 1px solid #46615d; border-radius: 10px; background: #101c20; }
-    .text-field { display: block; width: 100%; height: 52px; margin: 0 0 14px; padding: 0 14px; border: 1px solid #46615d; border-radius: 9px; background: #101c20; color: var(--ink); font: inherit; }
-    .phone-field span { color: var(--mint); font-size: 14px; font-weight: 800; }
-    input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; }
-    input::placeholder { color: #748582; }
-    .hint { margin: 8px 0 18px; color: var(--muted); font-size: 12px; }
-    button { width: 100%; min-height: 52px; border: 0; border-radius: 10px; background: var(--mint); color: var(--mint-ink); cursor: pointer; font: inherit; font-weight: 800; }
-    button:hover { background: #d3f7df; }
-    button:disabled { cursor: wait; opacity: .7; }
-    button.secondary { margin-top: 10px; border: 1px solid #709981; background: transparent; color: var(--ink); }
-    .account-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
-    .account-metric { padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: #101c20; }
-    .account-metric strong { display: block; color: var(--mint); font-size: 20px; }
-    .account-metric span { color: var(--muted); font-size: 11px; }
-    .bot-list { display: grid; gap: 8px; margin: 12px 0 20px; padding: 0; list-style: none; }
-    .bot-list li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 12px; }
-    .result { margin-top: 20px; }
+
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+    .brand-note { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+    .panel {
+      position: relative;
+      padding: 32px 28px;
+      border-radius: 24px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      animation: scaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ═══════════════════════════════════════════
+       TYPOGRAPHY
+    ═══════════════════════════════════════════ */
+    .eyebrow {
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 6vw, 36px);
+      line-height: 1.1;
+      letter-spacing: -1px;
+      margin-bottom: 12px;
+      background: linear-gradient(to right, #fff, var(--muted));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h2 { font-size: 20px; margin-bottom: 20px; font-weight: 600; }
+    
+    .intro {
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+
+    /* ═══════════════════════════════════════════
+       FORMS & INPUTS
+    ═══════════════════════════════════════════ */
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--ink);
+    }
+
+    .input-group {
+      position: relative;
+      margin-bottom: 16px;
+    }
+
+    .text-field, .phone-field {
+      width: 100%;
+      height: 56px;
+      padding: 0 16px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 16px;
+      font-family: inherit;
+      transition: all 0.3s ease;
+    }
+
+    .phone-field {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .phone-field span {
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .phone-field input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--ink);
+      font-size: 16px;
+    }
+
+    .text-field:focus, .phone-field:focus-within {
+      outline: none;
+      border-color: var(--primary);
+      background: rgba(0, 0, 0, 0.5);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+      transform: translateY(-2px);
+    }
+
+    .text-field::placeholder, .phone-field input::placeholder { color: #4a5c59; }
+
+    .hint { font-size: 12px; color: var(--muted); margin-top: -8px; margin-bottom: 20px; line-height: 1.5; }
+
+    /* ═══════════════════════════════════════════
+       BUTTONS
+    ═══════════════════════════════════════════ */
+    button {
+      width: 100%;
+      height: 52px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #0a1411;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px var(--primary-glow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    button:hover {
+      background: var(--primary-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px var(--primary-glow);
+    }
+
+    button:active { transform: translateY(1px); }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none;
+    }
+
+    button.secondary {
+      margin-top: 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      box-shadow: none;
+    }
+
+    button.secondary:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--muted);
+    }
+
+    /* ═══════════════════════════════════════════
+       ACCOUNT METRICS
+    ═══════════════════════════════════════════ */
+    .account-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .account-metric {
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      transition: border-color 0.3s;
+    }
+    .account-metric:hover { border-color: var(--primary-glow); }
+
+    .account-metric strong {
+      display: block;
+      font-size: 24px;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .account-metric span { font-size: 12px; color: var(--muted); }
+
+    .bot-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .bot-list li {
+      padding: 12px 16px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* ═══════════════════════════════════════════
+       PAIRING CODE RESULT
+    ═══════════════════════════════════════════ */
+    .result { margin-top: 24px; animation: fadeInUp 0.4s ease-out; }
     .result[hidden] { display: none; }
-    .pair-status { margin: 14px 0 0; padding: 11px 13px; border: 1px solid #46615d; border-radius: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-    .pair-status[data-state="success"] { border-color: #6d9d83; color: var(--mint); }
-    .pair-status[data-state="error"] { border-color: #a95747; color: var(--coral); }
-    .code-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px; border: 1px solid #68977e; border-radius: 10px; background: #0e1c1b; }
-    .code { color: var(--mint); font-family: Consolas, monospace; font-size: clamp(22px, 7vw, 30px); font-weight: 800; letter-spacing: .08em; }
-    .copy { width: auto; min-width: 78px; min-height: 40px; padding: 0 12px; border: 1px solid #709981; background: transparent; color: var(--ink); }
-    .steps { margin: 15px 0 0; padding-left: 19px; color: var(--muted); font-size: 13px; line-height: 1.7; }
-    .notice { min-height: 20px; margin: 12px 0 0; color: var(--coral); font-size: 13px; }
-    .foot { margin: 18px 4px 0; color: #8b9b97; font-size: 11px; line-height: 1.5; text-align: center; }
-    @media (max-width: 360px) { .code-box { align-items: stretch; flex-direction: column; } .copy { width: 100%; } }
+
+    .code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px;
+      background: rgba(183, 239, 206, 0.05);
+      border: 1px dashed var(--primary);
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+
+    .code {
+      font-family: var(--font-mono);
+      font-size: clamp(24px, 6vw, 32px);
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px var(--primary-glow);
+    }
+
+    .copy {
+      width: auto;
+      min-width: 90px;
+      height: 44px;
+      padding: 0 20px;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      box-shadow: none;
+    }
+    .copy:hover { background: var(--primary); color: #000; }
+
+    .steps {
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.8;
+      margin-bottom: 20px;
+    }
+
+    /* ═══════════════════════════════════════════
+       STATUS & ALERTS
+    ═══════════════════════════════════════════ */
+    .pair-status, .notice {
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      text-align: center;
+      transition: all 0.3s ease;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .pair-status:empty, .notice:empty { display: none; }
+
+    .pair-status[data-state="success"], .notice[data-state="success"] {
+      background: rgba(183, 239, 206, 0.1);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .pair-status[data-state="error"], .notice[data-state="error"] {
+      background: var(--danger-glow);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .pair-status[data-state="waiting"], .notice[data-state="waiting"] {
+      animation: pulseBorder 2s infinite;
+    }
+
+    /* ═══════════════════════════════════════════
+       ANIMATIONS & UTILITIES
+    ═══════════════════════════════════════════ */
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { border-color: var(--border); }
+      50% { border-color: var(--primary-glow); }
+    }
+
+    .foot {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 11px;
+      color: #4a5c59;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 400px) {
+      .panel { padding: 24px 20px; }
+      .code-box { flex-direction: column; align-items: stretch; text-align: center; }
+      .copy { width: 100%; }
+    }
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+  <!-- Background Animations -->
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
   <main>
     <header class="masthead">
       <div class="mark" aria-hidden="true">MG</div>
       <div>
         <p class="brand">MICKEYTEAM BOT</p>
-        <p class="brand-note">WhatsApp device linking</p>
+        <p class="brand-note">WhatsApp Device Linking</p>
       </div>
     </header>
 
     <section class="panel" aria-labelledby="page-title">
-      <p class="eyebrow">WhatsApp salama</p>
+      <p class="eyebrow">Secure Connection</p>
       <h1 id="page-title">Unganisha WhatsApp</h1>
-      <p class="intro">Ingia kwenye account yako, kisha tumia coins kuunganisha WhatsApp bots zako.</p>
+      <p class="intro">Ingia kwenye account yako, kisha tumia coins kuunganisha WhatsApp bots zako kwa usalama kamili.</p>
 
+      <!-- AUTH PANEL -->
       <section id="auth-panel" aria-labelledby="auth-title">
         <h2 id="auth-title">Ingia</h2>
         <form id="auth-form">
-          <label for="account-email">Email</label>
-          <input class="text-field" id="account-email" type="email" autocomplete="email" maxlength="254" required>
-          <label for="account-password">Password</label>
-          <input class="text-field" id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
-          <button id="auth-submit" type="submit">Ingia</button>
+          <div class="input-group">
+            <label for="account-email">Barua Pepe (Email)</label>
+            <input class="text-field" id="account-email" type="email" autocomplete="email" maxlength="254" placeholder="jina@mfano.com" required>
+          </div>
+          <div class="input-group">
+            <label for="account-password">Neno la Siri (Password)</label>
+            <input class="text-field" id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="••••••••••••" required>
+          </div>
+          <button id="auth-submit" type="submit">Ingia Kwenye Account</button>
         </form>
-        <button id="auth-toggle" class="secondary" type="button">Tengeneza account mpya</button>
-        <p id="auth-notice" class="notice" role="status" aria-live="polite"></p>
+        <button id="auth-toggle" class="secondary" type="button">Tengeneza Account Mpya</button>
+        <p id="auth-notice" class="notice" role="status" aria-live="polite" style="margin-top: 16px;"></p>
       </section>
 
-      <section id="account-panel" hidden aria-label="Account yako">
-        <p id="account-email-label" class="hint"></p>
+      <!-- ACCOUNT PANEL -->
+      <section id="account-panel" hidden aria-label="Account yako" style="animation: fadeInUp 0.4s ease-out;">
+        <p id="account-email-label" class="hint" style="margin-bottom: 0;"></p>
         <div class="account-summary">
-          <div class="account-metric"><strong id="coin-balance">0</strong><span>Coins (pair = 50)</span></div>
-          <div class="account-metric"><strong id="bot-slots">0 / 2</strong><span>Bots zilizo active</span></div>
+          <div class="account-metric">
+            <strong id="coin-balance">0</strong>
+            <span>Coins (Pair = 50)</span>
+          </div>
+          <div class="account-metric">
+            <strong id="bot-slots">0 / 2</strong>
+            <span>Bots Zilizo Active</span>
+          </div>
         </div>
         <ul id="bot-list" class="bot-list"></ul>
-        <button id="account-logout" class="secondary" type="button">Toka kwenye account</button>
+        <button id="account-logout" class="secondary" type="button" style="margin-bottom: 24px;">Toka Kwenye Account</button>
       </section>
 
-      <section id="pair-panel" hidden>
-      <form id="pair-form">
-        <label for="phone">Namba ya WhatsApp</label>
-        <div class="phone-field">
-          <span aria-hidden="true">+</span>
-          <input id="phone" name="phoneNumber" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="2557XXXXXXXX au 07XXXXXXXX" required>
-        </div>
-        <p class="hint">Tumia country code, mfano 2557XXXXXXXX. Namba ya Tanzania inayoanza na 0 itarekebishwa yenyewe.</p>
-        <button id="submit" type="submit">Omba pairing code</button>
-      </form>
+      <!-- PAIRING PANEL -->
+      <section id="pair-panel" hidden style="animation: fadeInUp 0.4s ease-out;">
+        <form id="pair-form">
+          <div class="input-group">
+            <label for="phone">Namba ya WhatsApp</label>
+            <div class="phone-field">
+              <span aria-hidden="true">+</span>
+              <input id="phone" name="phoneNumber" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="2557XXXXXXXX" required>
+            </div>
+          </div>
+          <p class="hint">Tumia country code (mfano: 2557XXXXXXXX). Namba inayoanza na 0 itarekebishwa yenyewe.</p>
+          <button id="submit" type="submit">Omba Pairing Code</button>
+        </form>
 
-      <p id="notice" class="notice" role="status" aria-live="polite"></p>
-      <section id="result" class="result" aria-label="Pairing code" hidden>
-        <div class="code-box">
-          <output id="code" class="code"></output>
-          <button id="copy" class="copy" type="button" aria-label="Copy pairing code">Copy</button>
-        </div>
-        <ol class="steps">
-          <li>Fungua WhatsApp kwenye simu yako.</li>
-          <li>Nenda Linked devices, kisha Link a device.</li>
-          <li>Chagua Link with phone number na uweke code hii.</li>
-        </ol>
-        <p id="pair-status" class="pair-status" role="status" aria-live="polite"></p>
-      </section>
+        <p id="notice" class="notice" role="status" aria-live="polite" style="margin-top: 16px;"></p>
+        
+        <section id="result" class="result" aria-label="Pairing code" hidden>
+          <div class="code-box">
+            <output id="code" class="code"></output>
+            <button id="copy" class="copy" type="button" aria-label="Copy pairing code">Nakili</button>
+          </div>
+          <ol class="steps">
+            <li>Fungua WhatsApp kwenye simu yako.</li>
+            <li>Nenda <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong>.</li>
+            <li>Chagua <strong>Link with phone number</strong> kisha uweke code hii.</li>
+          </ol>
+          <p id="pair-status" class="pair-status" role="status" aria-live="polite"></p>
+        </section>
       </section>
     </section>
-    <p class="foot">Pair only a number you own or are authorized to manage. Keep pairing codes private.</p>
+    
+    <p class="foot">Pair only a number you own or are authorized to manage.<br>Keep pairing codes private and secure.</p>
   </main>
+
   <script>
     const form = document.querySelector('#pair-form');
     const authForm = document.querySelector('#auth-form');
@@ -173,7 +539,7 @@
       botList.replaceChildren();
       for (const bot of account.bots || []) {
         const item = document.createElement('li');
-        item.textContent = `${bot.phoneNumber} · ${bot.status}`;
+        item.innerHTML = `<span>${bot.phoneNumber}</span> <span style="color: var(--primary); font-size: 11px; text-transform: uppercase;">${bot.status}</span>`;
         botList.append(item);
       }
       authPanel.hidden = true;
@@ -203,11 +569,12 @@
 
     authToggle.addEventListener('click', () => {
       authMode = authMode === 'login' ? 'register' : 'login';
-      document.querySelector('#auth-title').textContent = authMode === 'login' ? 'Ingia' : 'Tengeneza account';
-      authSubmit.textContent = authMode === 'login' ? 'Ingia' : 'Jisajili na upokee coins 100';
-      authToggle.textContent = authMode === 'login' ? 'Tengeneza account mpya' : 'Nina account tayari';
+      document.querySelector('#auth-title').textContent = authMode === 'login' ? 'Ingia' : 'Tengeneza Account';
+      authSubmit.textContent = authMode === 'login' ? 'Ingia Kwenye Account' : 'Jisajili & Pokea Coins 100';
+      authToggle.textContent = authMode === 'login' ? 'Tengeneza Account Mpya' : 'Nina Account Tayari';
       document.querySelector('#account-password').autocomplete = authMode === 'login' ? 'current-password' : 'new-password';
       authNotice.textContent = authMode === 'register' ? 'Password iwe na herufi/tarakimu angalau 12.' : '';
+      authNotice.removeAttribute('data-state');
     });
 
     authForm.addEventListener('submit', async (event) => {
@@ -230,6 +597,7 @@
         sessionStorage.setItem(accountTokenKey, accountToken);
         renderAccount(data.account);
         authNotice.textContent = '';
+        authNotice.removeAttribute('data-state');
       } catch (error) {
         authNotice.dataset.state = 'error';
         authNotice.textContent = error.message || 'Imeshindikana kuingia.';
@@ -261,6 +629,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Imeshindikana kusoma hali ya pairing.');
         if (data.account) renderAccount(data.account);
+        
         if (data.error || data.phase === 'error') {
           pairStatus.textContent = data.requestId
             ? `${data.error || 'WhatsApp imekataa ombi la pairing.'} (ID: ${data.requestId})`
@@ -273,6 +642,7 @@
           codeOutput.textContent = data.code;
           result.hidden = false;
           notice.textContent = '';
+          notice.removeAttribute('data-state');
         }
         if (data.connected) {
           pairStatus.textContent = 'Imeunganishwa kikamilifu. Bot iko online.';
@@ -317,15 +687,19 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       notice.textContent = '';
+      notice.removeAttribute('data-state');
       result.hidden = true;
       clearInterval(statusTimer);
       pairStatus.textContent = '';
+      pairStatus.removeAttribute('data-state');
+      
       const enteredNumber = input.value.trim();
       let phoneNumber = enteredNumber.replace(/\D/g, '');
       if (phoneNumber.length === 10 && phoneNumber.startsWith('0')) phoneNumber = `255${phoneNumber.slice(1)}`;
       else if (phoneNumber.length === 9 && /^[67]/.test(phoneNumber)) phoneNumber = `255${phoneNumber}`;
       if (!/^\d{8,15}$/.test(phoneNumber)) {
         notice.textContent = 'Weka namba yenye tarakimu 8 hadi 15 pamoja na country code.';
+        notice.dataset.state = 'error';
         return;
       }
 
@@ -376,22 +750,26 @@
         notice.dataset.state = 'error';
       } finally {
         submit.disabled = false;
-        submit.textContent = 'Omba pairing code';
+        submit.textContent = 'Omba Pairing Code';
       }
     });
 
     document.querySelector('#copy').addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(codeOutput.textContent);
-        notice.textContent = 'Pairing code copied.';
+        notice.textContent = 'Pairing code imenakiliwa kikamilifu!';
+        notice.dataset.state = 'success';
+        setTimeout(() => { notice.textContent = ''; notice.removeAttribute('data-state'); }, 3000);
       } catch {
-        notice.textContent = 'Chagua code kisha uinakili mwenyewe.';
+        notice.textContent = 'Imeshindikana kunakili. Chagua code kisha uinakili mwenyewe.';
+        notice.dataset.state = 'error';
       }
     });
 
     refreshAccount().catch((error) => {
       clearAccount();
       authNotice.textContent = error.message || 'Ingia tena kwenye account yako.';
+      authNotice.dataset.state = 'error';
     });
   </script>
 </body>
