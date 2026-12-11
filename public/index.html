@@ -121,6 +121,7 @@
       margin-bottom: 12px;
       background: linear-gradient(to right, #fff, var(--muted));
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
@@ -408,23 +409,124 @@
       .code-box { flex-direction: column; align-items: stretch; text-align: center; }
       .copy { width: 100%; }
     }
+
+    /* Workspace polish */
+    body {
+      background:
+        radial-gradient(circle at 14% 12%, rgba(183, 239, 206, 0.08), transparent 24rem),
+        linear-gradient(145deg, #080f14 0%, #0b1418 56%, #101712 100%);
+    }
+    main { max-width: 920px; }
+    .masthead { justify-content: space-between; }
+    .brand-lockup { display: flex; align-items: center; gap: 16px; }
+    .system-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(7, 13, 15, 0.72);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .system-status::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #7f918b;
+    }
+    .system-status[data-state="online"]::before { background: #78dc9f; box-shadow: 0 0 12px rgba(120, 220, 159, 0.65); }
+    .system-status[data-state="offline"]::before { background: #ff7b75; }
+    .panel { padding: 36px; }
+    .panel:has(#account-panel:not([hidden])) {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 28px;
+    }
+    #auth-panel { width: min(100%, 440px); margin: 0 auto; }
+    #account-panel {
+      border-right: 1px solid var(--border);
+      padding-right: 28px;
+      align-self: stretch;
+    }
+    #pair-panel { min-width: 0; }
+    .account-summary { grid-template-columns: 1fr 1fr; }
+    .account-metric { min-width: 0; }
+    .account-metric strong { font-size: 22px; }
+    .bot-list li { gap: 8px; }
+    .bot-list li > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+    .password-field {
+      display: flex;
+      align-items: center;
+      height: 56px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.3);
+      transition: all 0.2s ease;
+    }
+    .password-field:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+    .password-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); padding: 0 16px; font: inherit; }
+    .password-toggle {
+      width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+      margin-right: 4px;
+      border-radius: 9px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .password-toggle:hover { background: rgba(255, 255, 255, 0.06); transform: none; box-shadow: none; }
+    .pair-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .pair-heading h2 { margin: 0; }
+    .pair-heading span { color: var(--muted); font-size: 12px; }
+    .phone-field { transition: all 0.2s ease; }
+    .code-box { background: rgba(183, 239, 206, 0.07); }
+    .code { font-variant-numeric: tabular-nums; }
+    .foot { color: #6f8580; }
+    @media (max-width: 760px) {
+      body { align-items: flex-start; padding: 16px 12px 28px; }
+      main { max-width: 520px; }
+      .masthead { margin-bottom: 16px; }
+      .brand-lockup { gap: 10px; }
+      .mark { width: 44px; height: 44px; }
+      .system-status { min-height: 32px; font-size: 11px; }
+      .panel { padding: 24px 20px; }
+      .panel:has(#account-panel:not([hidden])) { display: block; }
+      #account-panel { border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 20px; margin-bottom: 20px; }
+      .account-summary { margin: 14px 0; }
+      .bot-list { max-height: 150px; overflow: auto; }
+    }
+    @media (max-width: 440px) {
+      .brand-note { display: none; }
+      .system-status { max-width: 104px; white-space: nowrap; }
+      .pair-heading { align-items: flex-start; }
+      .pair-heading span { text-align: right; }
+      .account-summary { gap: 8px; }
+      .account-metric { padding: 12px 8px; }
+      .account-metric strong { font-size: 18px; }
+    }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
 </head>
 <body>
-  <!-- Background Animations -->
-  <div class="bg-orb orb-1"></div>
-  <div class="bg-orb orb-2"></div>
-
   <main>
     <header class="masthead">
-      <div class="mark" aria-hidden="true">MG</div>
-      <div>
-        <p class="brand">MICKEYTEAM BOT</p>
-        <p class="brand-note">WhatsApp Device Linking</p>
+      <div class="brand-lockup">
+        <div class="mark" aria-hidden="true">MG</div>
+        <div>
+          <p class="brand">MICKEYTEAM BOT</p>
+          <p class="brand-note">WhatsApp Device Linking</p>
+        </div>
       </div>
+      <div id="system-status" class="system-status" data-state="checking">Checking</div>
     </header>
 
     <section class="panel" aria-labelledby="page-title">
@@ -442,7 +544,10 @@
           </div>
           <div class="input-group">
             <label for="account-password">Neno la Siri (Password)</label>
-            <input class="text-field" id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="••••••••••••" required>
+            <div class="password-field">
+              <input id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" placeholder="••••••••••••" required>
+              <button id="password-toggle" class="password-toggle" type="button" aria-label="Onyesha neno la siri" aria-pressed="false">ONA</button>
+            </div>
           </div>
           <button id="auth-submit" type="submit">Ingia Kwenye Account</button>
         </form>
@@ -469,6 +574,10 @@
 
       <!-- PAIRING PANEL -->
       <section id="pair-panel" hidden style="animation: fadeInUp 0.4s ease-out;">
+        <div class="pair-heading">
+          <h2>Unganisha WhatsApp</h2>
+          <span id="pair-cost">Cost: 50 coins</span>
+        </div>
         <form id="pair-form">
           <div class="input-group">
             <label for="phone">Namba ya WhatsApp</label>
@@ -521,6 +630,21 @@
     let authMode = 'login';
     let statusTimer;
 
+    const systemStatus = document.querySelector('#system-status');
+
+    async function checkBackendHealth() {
+      try {
+        const response = await fetch(pairApiUrl('/health'), { cache: 'no-store' });
+        const data = await response.json().catch(() => ({}));
+        systemStatus.dataset.state = response.ok ? 'online' : 'offline';
+        systemStatus.textContent = response.ok ? 'Server online' : 'Server offline';
+        if (data.pairingBuild) systemStatus.title = `Build: ${data.pairingBuild}`;
+      } catch {
+        systemStatus.dataset.state = 'offline';
+        systemStatus.textContent = 'Server offline';
+      }
+    }
+
     function pairApiUrl(path) {
       const apiOrigin = new URLSearchParams(window.location.search).get('api');
       if (!apiOrigin) return new URL(path, window.location.origin);
@@ -539,9 +663,15 @@
       botList.replaceChildren();
       for (const bot of account.bots || []) {
         const item = document.createElement('li');
-        item.innerHTML = `<span>${bot.phoneNumber}</span> <span style="color: var(--primary); font-size: 11px; text-transform: uppercase;">${bot.status}</span>`;
+        const number = document.createElement('span');
+        number.textContent = bot.phoneNumber;
+        const status = document.createElement('span');
+        status.textContent = bot.status;
+        status.style.cssText = 'color: var(--primary); font-size: 11px; text-transform: uppercase; white-space: nowrap;';
+        item.append(number, status);
         botList.append(item);
       }
+      document.querySelector('#pair-cost').textContent = account.coins >= 50 ? 'Cost: 50 coins' : 'Coins insufficient';
       authPanel.hidden = true;
       accountPanel.hidden = false;
       pairPanel.hidden = false;
@@ -566,6 +696,19 @@
       if (!response.ok) return clearAccount();
       renderAccount(data.account);
     }
+
+    document.querySelector('#password-toggle').addEventListener('click', (event) => {
+      const password = document.querySelector('#account-password');
+      const visible = password.type === 'text';
+      password.type = visible ? 'password' : 'text';
+      event.currentTarget.textContent = visible ? 'ONA' : 'FINYA';
+      event.currentTarget.setAttribute('aria-pressed', String(!visible));
+      event.currentTarget.setAttribute('aria-label', visible ? 'Onyesha neno la siri' : 'Ficha neno la siri');
+    });
+
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/[^0-9]/g, '').slice(0, 15);
+    });
 
     authToggle.addEventListener('click', () => {
       authMode = authMode === 'login' ? 'register' : 'login';
@@ -754,17 +897,25 @@
       }
     });
 
-    document.querySelector('#copy').addEventListener('click', async () => {
+    document.querySelector('#copy').addEventListener('click', async (event) => {
       try {
         await navigator.clipboard.writeText(codeOutput.textContent);
+        event.currentTarget.textContent = 'Imenakiliwa';
         notice.textContent = 'Pairing code imenakiliwa kikamilifu!';
         notice.dataset.state = 'success';
-        setTimeout(() => { notice.textContent = ''; notice.removeAttribute('data-state'); }, 3000);
+        setTimeout(() => {
+          event.currentTarget.textContent = 'Nakili';
+          notice.textContent = '';
+          notice.removeAttribute('data-state');
+        }, 3000);
       } catch {
         notice.textContent = 'Imeshindikana kunakili. Chagua code kisha uinakili mwenyewe.';
         notice.dataset.state = 'error';
       }
     });
+
+    checkBackendHealth();
+    setInterval(checkBackendHealth, 30000);
 
     refreshAccount().catch((error) => {
       clearAccount();
