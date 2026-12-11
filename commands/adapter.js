@@ -3,13 +3,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { downloadContentFromMessage } from '@mickeyteam/baileys';
 import { AIRich, ButtonV2 } from '../lib/messagebuilder.js';
+import config from '../config.js';
 
 const COMMANDS = [
   '.menu / .help', '.alive / .stats', '.ping', '.owner',
   '.group open|close', '.antilink on|off', '.setgname', '.setgdesc', '.setgpp', '.mute', '.unmute',
   '.tagall', '.hidetag', '.kick', '.add', '.promote', '.demote', '.getpp',
   '.poll', '.weather', '.sticker / .s', '.toimg', '.viewonce / .vv',
-  '.self', '.public', '.broadcast', '.logout', '.addcmd', '.update'
+  '.self', '.public', '.broadcast', '.logout', '.addcmd', '.update',
+  '.download / .tiktok / .facebook / .instagram / .twitter / .play',
+  '.jid', '.admins', '.invite', '.revokeinvite'
 ];
 
 function quotedMessage(message) {
@@ -53,14 +56,35 @@ async function sendButtonCard(ctx, { title, body, footer, buttons, fallbackText 
   return builder.send(ctx.chatId, { quoted: ctx.message, fallbackText });
 }
 
+async function sendRichCard(ctx, { title, subtitle = '', body, footer = config.bot.footer, suggestions = [] }) {
+  try {
+    const rich = new AIRich(ctx.sock)
+      .setTitle(title)
+      .setSubtitle(subtitle)
+      .addText(body)
+      .setFooter(footer);
+    if (suggestions.length) rich.addSuggest(suggestions);
+    return await rich.send(ctx.chatId, {
+      quoted: ctx.message,
+      fallbackText: `${title}${subtitle ? ` - ${subtitle}` : ''}\n\n${body}`
+    });
+  } catch {
+    return ctx.reply(`${title}${subtitle ? ` - ${subtitle}` : ''}\n\n${body}`);
+  }
+}
+
+function botTitle(suffix = '') {
+  return suffix ? `${config.bot.name} ${suffix}` : config.bot.name;
+}
+
 export async function menuCommand(ctx) {
   const body = COMMANDS.join('\n');
   return sendButtonCard(ctx, {
-    title: `${process.env.BOT_NAME || 'MICKEY GLITCH'} MENU`,
+    title: botTitle('MENU'),
     body,
     footer: `Session ${ctx.session.phoneNumber}`,
     buttons: [['Alive', '.alive'], ['Ping', '.ping'], ['Owner', '.owner']],
-    fallbackText: `MICKEY GLITCH MENU\n\n${body}`
+    fallbackText: `${botTitle('MENU')}\n\n${body}`
   });
 }
 
@@ -77,7 +101,7 @@ export async function pingCommand(ctx) {
     `Bot RAM: ${(process.memoryUsage().rss / 1024 ** 3).toFixed(2)} GB`
   ].join('\n');
   return sendButtonCard(ctx, {
-    title: 'MICKEY GLITCH SPEEDTEST', body, footer: `${latency} ms`,
+    title: botTitle('SPEEDTEST'), body, footer: `${latency} ms`,
     buttons: [['Menu', '.menu'], ['Stats', '.stats'], ['Alive', '.alive']], fallbackText: body
   });
 }
@@ -105,15 +129,15 @@ export async function aliveCommand(ctx) {
 
   try {
     const rich = new AIRich(ctx.sock)
-      .setTitle(`${process.env.BOT_NAME || 'MICKEY GLITCH'} STATUS`)
+      .setTitle(botTitle('STATUS'))
       .setSubtitle(`Session ${ctx.session.phoneNumber}`)
       .addText(body)
       .addText(`Mode: ${ctx.session.mode}`)
-      .setFooter('MICKEY GLITCH');
+      .setFooter(config.bot.footer);
     return await rich.send(ctx.chatId, { quoted: ctx.message, fallbackText: body });
   } catch {
     return sendButtonCard(ctx, {
-      title: 'MICKEY GLITCH STATUS', body, footer: `Session ${ctx.session.phoneNumber}`,
+      title: botTitle('STATUS'), body, footer: `Session ${ctx.session.phoneNumber}`,
       buttons: [['Menu', '.menu'], ['Ping', '.ping']], fallbackText: body
     });
   }
@@ -189,13 +213,21 @@ export async function groupManageCommand(ctx) {
 export async function muteCommand(ctx) {
   requireGroupAdmin(ctx);
   await ctx.sock.groupSettingUpdate(ctx.chatId, 'announcement');
-  return ctx.reply('Group imefungwa kwa members; admins pekee wanaweza kutuma ujumbe. Tumia .unmute kuifungua.');
+  return sendRichCard(ctx, {
+    title: botTitle('GROUP'), subtitle: 'Muted',
+    body: 'Group imefungwa kwa members; admins pekee wanaweza kutuma ujumbe.',
+    suggestions: ['.unmute', '.admins']
+  });
 }
 
 export async function unmuteCommand(ctx) {
   requireGroupAdmin(ctx);
   await ctx.sock.groupSettingUpdate(ctx.chatId, 'not_announcement');
-  return ctx.reply('Group imefunguliwa kwa members.');
+  return sendRichCard(ctx, {
+    title: botTitle('GROUP'), subtitle: 'Open',
+    body: 'Group imefunguliwa kwa members.',
+    suggestions: ['.mute', '.tagall']
+  });
 }
 
 export async function getProfilePictureCommand(ctx) {
@@ -226,31 +258,139 @@ export async function pollCommand(ctx) {
 export async function weatherCommand(ctx) {
   const city = ctx.argsText.trim();
   if (!city) throw new Error('Tumia .weather <mji>, mfano .weather Dar es Salaam.');
-  const geoUrl = new URL('https://geocoding-api.open-meteo.com/v1/search');
+  const geoUrl = new URL(config.apis.weather.geoUrl);
   geoUrl.search = new URLSearchParams({ name: city, count: '1', language: 'en', format: 'json' });
-  const geoResponse = await fetch(geoUrl, { signal: AbortSignal.timeout(10000) });
+  const geoResponse = await fetch(geoUrl, { signal: AbortSignal.timeout(config.apis.weather.timeoutMs) });
   if (!geoResponse.ok) throw new Error(`Huduma ya hali ya hewa imejibu HTTP ${geoResponse.status}.`);
   const location = (await geoResponse.json()).results?.[0];
   if (!location) throw new Error(`Mji "${city}" haujapatikana.`);
 
-  const weatherUrl = new URL('https://api.open-meteo.com/v1/forecast');
+  const weatherUrl = new URL(config.apis.weather.forecastUrl);
   weatherUrl.search = new URLSearchParams({
     latitude: String(location.latitude),
     longitude: String(location.longitude),
     current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
     timezone: 'auto'
   });
-  const weatherResponse = await fetch(weatherUrl, { signal: AbortSignal.timeout(10000) });
+  const weatherResponse = await fetch(weatherUrl, { signal: AbortSignal.timeout(config.apis.weather.timeoutMs) });
   if (!weatherResponse.ok) throw new Error(`Hali ya hewa haipatikani sasa (HTTP ${weatherResponse.status}).`);
   const current = (await weatherResponse.json()).current;
   if (!current) throw new Error('Hakuna taarifa ya hali ya hewa kwa sasa.');
-  return ctx.reply([
-    `Hali ya hewa: ${location.name}, ${location.country || ''}`,
-    `Joto: ${current.temperature_2m}°C (linahisiwa ${current.apparent_temperature}°C)`,
-    `Unyevu: ${current.relative_humidity_2m}%`,
-    `Upepo: ${current.wind_speed_10m} km/h`,
-    `Weather code: ${current.weather_code}`
-  ].join('\n'));
+  return sendRichCard(ctx, {
+    title: botTitle('WEATHER'), subtitle: `${location.name}, ${location.country || ''}`,
+    body: [
+      `Joto: ${current.temperature_2m}°C`,
+      `Linahisiwa: ${current.apparent_temperature}°C`,
+      `Unyevu: ${current.relative_humidity_2m}%`,
+      `Upepo: ${current.wind_speed_10m} km/h`,
+      `Weather code: ${current.weather_code}`
+    ].join('\n'),
+    suggestions: ['.weather Dar es Salaam', '.weather Dodoma']
+  });
+}
+
+export async function downloadCommand(ctx) {
+  const url = ctx.argsText.trim();
+  if (!/^https?:\/\/\S+/i.test(url)) {
+    throw new Error(`Tumia ${ctx.prefix}${ctx.command} <link>, mfano ${ctx.prefix}${ctx.command} https://example.com/video`);
+  }
+
+  await ctx.reply(`${botTitle('DOWNLOAD')} inachakata link...`);
+
+  const response = await fetch(config.apis.download.url, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ url }),
+    signal: AbortSignal.timeout(config.apis.download.timeoutMs)
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error?.code || payload.error?.text || payload.error || `Download API imejibu HTTP ${response.status}.`);
+  }
+
+  const candidates = [
+    payload.url,
+    payload.download_url,
+    payload.data?.url,
+    payload.result?.url,
+    payload.media?.url,
+    ...(Array.isArray(payload.results) ? payload.results.map((item) => item.url || item.download_url || item.link).filter(Boolean) : [])
+  ].filter(Boolean);
+
+  if (!candidates.length) {
+    throw new Error('API haikurudisha link ya media. Tumia link nyingine au uangalie DOWNLOAD_API_URL kwenye config.js.');
+  }
+
+  const mediaUrl = candidates[0];
+  const mediaResponse = await fetch(mediaUrl, { signal: AbortSignal.timeout(config.apis.download.timeoutMs) });
+  if (!mediaResponse.ok) throw new Error(`Media haikupakuliwa (HTTP ${mediaResponse.status}).`);
+
+  const mediaBuffer = Buffer.from(await mediaResponse.arrayBuffer());
+  if (!mediaBuffer.length) throw new Error('Media iliyorudishwa ni tupu.');
+  if (mediaBuffer.length > config.apis.download.maxDownloadBytes) {
+    throw new Error(`Media ni kubwa zaidi ya limit ya ${Math.round(config.apis.download.maxDownloadBytes / 1024 / 1024)} MB.`);
+  }
+
+  const contentType = mediaResponse.headers.get('content-type') || payload.type || '';
+  const title = payload.title || payload.filename || 'Media download';
+  if (ctx.command === 'play' || contentType.startsWith('audio/')) {
+    return ctx.sock.sendMessage(ctx.chatId, { audio: mediaBuffer, mimetype: contentType || 'audio/mpeg', ptt: false }, { quoted: ctx.message });
+  }
+  if (contentType.startsWith('image/')) {
+    return ctx.sock.sendMessage(ctx.chatId, { image: mediaBuffer, caption: title }, { quoted: ctx.message });
+  }
+  return ctx.sock.sendMessage(ctx.chatId, {
+    video: mediaBuffer,
+    mimetype: contentType.startsWith('video/') ? contentType : 'video/mp4',
+    caption: `${botTitle('DOWNLOAD')}\n${title}`
+  }, { quoted: ctx.message });
+}
+
+export async function jidCommand(ctx) {
+  const target = ctx.mentions[0] || ctx.args[0] || ctx.senderJid;
+  return sendRichCard(ctx, {
+    title: botTitle('CONTACT'),
+    subtitle: 'WhatsApp identifier',
+    body: `JID: ${target}`,
+    suggestions: ['.getpp', '.admins']
+  });
+}
+
+export async function adminsCommand(ctx) {
+  requireGroupAdmin(ctx);
+  const metadata = await ctx.session.getGroupMetadata(ctx.chatId);
+  const admins = (metadata.participants || []).filter((participant) => participant.admin).map((participant) => participant.id);
+  if (!admins.length) throw new Error('Hakuna admins waliopatikana kwenye group hii.');
+  return ctx.sock.sendMessage(ctx.chatId, {
+    text: `${botTitle('ADMINS')}\n\n${admins.map((jid, index) => `${index + 1}. @${jid.split('@')[0]}`).join('\n')}`,
+    mentions: admins
+  }, { quoted: ctx.message });
+}
+
+export async function inviteCommand(ctx) {
+  requireGroupAdmin(ctx);
+  const code = await ctx.sock.groupInviteCode(ctx.chatId);
+  return sendRichCard(ctx, {
+    title: botTitle('GROUP INVITE'),
+    subtitle: 'Temporary group link',
+    body: `https://chat.whatsapp.com/${code}`,
+    suggestions: ['.revokeinvite', '.group close']
+  });
+}
+
+export async function revokeInviteCommand(ctx) {
+  requireGroupAdmin(ctx);
+  await ctx.sock.groupRevokeInvite(ctx.chatId);
+  return sendRichCard(ctx, {
+    title: botTitle('GROUP SECURITY'),
+    subtitle: 'Invite link revoked',
+    body: 'Link ya zamani imeondolewa. Tumia .invite kuunda link mpya.',
+    suggestions: ['.invite', '.group close']
+  });
 }
 
 export async function stickerCommand(ctx) {
@@ -278,14 +418,18 @@ export async function ownerCommand(ctx) {
   if (ctx.command === 'owner' || ctx.command === 'ownercmd') {
     const body = 'Owner commands: .self, .public, .broadcast, .logout';
     return sendButtonCard(ctx, {
-      title: 'MICKEY GLITCH OWNER', body, footer: 'Owner only',
+      title: botTitle('OWNER'), body, footer: 'Owner only',
       buttons: [['Menu', '.menu'], ['Ping', '.ping']], fallbackText: body
     });
   }
   if (!ctx.isOwner) throw new Error('Command hii ni ya owner pekee.');
   if (ctx.command === 'self' || ctx.command === 'public') {
     ctx.session.mode = ctx.command === 'self' ? 'self' : 'public';
-    return ctx.reply(`Bot mode imebadilishwa kuwa ${ctx.session.mode}.`);
+    return sendRichCard(ctx, {
+      title: botTitle('OWNER'), subtitle: 'Mode changed',
+      body: `Bot mode sasa ni ${ctx.session.mode.toUpperCase()}.`,
+      suggestions: ['.owner', '.alive', '.menu']
+    });
   }
   if (ctx.command === 'logout') {
     await ctx.reply('Natoa WhatsApp session hii.');
@@ -298,7 +442,7 @@ export async function ownerCommand(ctx) {
     if (!/^\d{8,15}@s\.whatsapp\.net$/.test(String(target || '')) || !text) {
       throw new Error('Tumia .broadcast <namba@s.whatsapp.net> <ujumbe>.');
     }
-    await ctx.sock.sendMessage(target, { text });
+    await ctx.sock.sendMessage(target, { text: `${config.bot.name}\n\n${text}` });
     return ctx.reply('Ujumbe umetumwa.');
   }
   throw new Error('Owner command haijulikani.');

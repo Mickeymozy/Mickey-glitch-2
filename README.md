@@ -19,6 +19,8 @@ npm start
 
 Open `http://localhost:3000`, register or log in, then enter a phone number with country code. New accounts receive 100 coins; each pairing costs 50 coins and each account may have two active bots. Pair it in WhatsApp under **Linked devices**. Auth credentials and the SQLite account/coin database are stored under `SESSION_DIR`; keep the directory private and on persistent storage. Do not commit it.
 
+Configure `BOT_NAME`, `BOT_FOOTER`, `OWNER_NUMBERS`, `DOWNLOAD_API_URL`, `DOWNLOAD_API_TIMEOUT_MS`, and `MAX_DOWNLOAD_BYTES` in `.env`. Download commands use the Cobalt-compatible API endpoint in `config.js` and fall back to a clear API error when no media URL is returned.
+
 The server exposes account registration/login, `POST /pair`, token-protected `GET /pair/status`, and `GET /health`. The pairing page accepts international numbers and normalizes Tanzanian numbers entered with a leading `0`; it shows coin balance, bot slots, code expiry and connection status. Pairing requests are rate-limited by IP and phone number. Configure `HOST`, `PORT`, and `SESSION_DIR` in the environment. If running behind exactly one trusted reverse proxy, set `TRUST_PROXY=1` so Express can read the original client IP.
 
 ## Commands
@@ -33,7 +35,8 @@ The server exposes account registration/login, `POST /pair`, token-protected `GE
 - `.self`, `.public`, `.broadcast <explicit-chat-jid> <message>`, `.logout` (session owner only)
 - `.update` (session owner only; command modules hot-reload without restarting WhatsApp sessions)
 - `.addcmd create <name> | <title> | <body> | <footer>`, `.addcmd run <name>`, `.addcmd list`, `.addcmd delete <name>` (owner-only safe message templates)
-- `.weather`, `.getpp`, `.mute`, `.unmute`, `.poll` (additional utility and group commands)
+- `.weather`, `.getpp`, `.mute`, `.unmute`, `.poll`, `.jid`, `.admins`, `.invite`, `.revokeinvite`
+- `.download <url>`, `.tiktok <url>`, `.facebook <url>`, `.instagram <url>`, `.twitter <url>`, `.play <url>` (API-backed downloads)
 
 The bot reconnects from Baileys connection events and sends builder-based interactive menus with a text fallback. `.update` applies the latest repository files and reloads command modules in-process; changes to the bootstrap or installed dependencies still require a normal restart.
 

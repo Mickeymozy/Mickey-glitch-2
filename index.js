@@ -48,6 +48,9 @@ async function reloadCommandModules() {
     [['mute'], adapter.muteCommand], [['unmute'], adapter.unmuteCommand],
     [['kick', 'add', 'promote', 'demote'], adapter.memberCommand],
     [['getpp'], adapter.getProfilePictureCommand], [['poll'], adapter.pollCommand], [['weather'], adapter.weatherCommand],
+    [['download', 'tiktok', 'facebook', 'instagram', 'twitter', 'play'], adapter.downloadCommand],
+    [['jid'], adapter.jidCommand], [['admins'], adapter.adminsCommand],
+    [['invite'], adapter.inviteCommand], [['revokeinvite'], adapter.revokeInviteCommand],
     [['sticker', 's'], adapter.stickerCommand], [['toimg'], adapter.toImageCommand],
     [['vv', 'viewonce'], adapter.viewOnceCommand],
     [['owner', 'ownercmd', 'self', 'public', 'broadcast', 'logout'], adapter.ownerCommand]

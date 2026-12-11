@@ -5,6 +5,7 @@ import os from 'node:os';
 import axios from 'axios';
 import AdmZip from 'adm-zip';
 import { fileURLToPath } from 'node:url';
+import config from '../config.js';
 
 const CONFIG = {
     REPO: 'Mickeymozy/Mickey-glitch-2',
@@ -289,8 +290,7 @@ export async function updateCommand(ctx) {
         });
 
         await sock.sendMessage(chatId, {
-            text: '_🚀 MICKEY GLITCH UPDATE_\n\n_Inasafisha mabaki na kupakua sasisho..._'
-        });
+            text: `_🚀 ${config.bot.name} UPDATE_\n\n_Inasafisha mabaki na kupakua sasisho..._`
 
         fs.removeSync(workDir);
         fs.ensureDirSync(stageDir);
@@ -346,7 +346,7 @@ export async function updateCommand(ctx) {
 
         await sock.sendMessage(chatId, {
             text:
-                '_✅ MICKEY GLITCH UPDATE COMPLETE_\n\n' +
+                `_✅ ${config.bot.name} UPDATE COMPLETE_\n\n` +
                 `_📦 Mafaili: ${extracted} yameondolewa, ${result.updated} yamesasishwa_\n` +
                 `_🔖 Commit: ${sha.slice(0, 12)}_\n\n` +
                 '_🛡️ Session, database, settings na .env vimehifadhiwa._\n\n' +

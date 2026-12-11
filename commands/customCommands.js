@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'fs-extra';
 import { ButtonV2 } from '../lib/messagebuilder.js';
+import config from '../config.js';
 
 const COMMAND_NAME = /^[a-z][a-z0-9_-]{1,23}$/;
 const TEMPLATE_TOKEN = /{{(user|number|bot|uptime|date|time|args)}}/gi;
@@ -22,7 +23,7 @@ export function createCustomCommandManager({ commands, directory }) {
     const values = {
       user: ctx.message.pushName || 'Guest',
       number: ctx.session.phoneNumber,
-      bot: process.env.BOT_NAME || 'Mickey Glitch',
+      bot: config.bot.name,
       uptime: `${Math.floor(process.uptime())}s`,
       date: new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Dar_es_Salaam' }).format(now),
       time: new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium', timeZone: 'Africa/Dar_es_Salaam' }).format(now),
