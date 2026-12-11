@@ -42,6 +42,21 @@ The bot reconnects from Baileys connection events and sends builder-based intera
 
 ## Hosting
 
+Docker Compose exposes the app on host port `80` and keeps port `3000` available directly. Open `http://SERVER_IP` for the default public page, or `http://SERVER_IP:3000` for direct access.
+
+After an update or dependency change, run:
+
+```bash
+npm install
+docker compose down
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 mickeyteam-bot
+curl -f http://127.0.0.1/health
+```
+
+Set `PUBLIC_PORT=8080` in `.env` to serve on port `8080` instead of port `80`.
+
 VPS, Pterodactyl, or an always-on Render service can host both the web portal and bot worker. Map the allocated port to `PORT`, bind to `0.0.0.0`, and persist `SESSION_DIR`. For Docker, mount `/app/sessions` as a private persistent volume.
 
 Vercel functions are short-lived and have ephemeral storage; they cannot keep Baileys sockets or multi-file auth state alive. Vercel may host the static `public/` portal while this Express app runs on a persistent worker. Set `WEB_ORIGIN` on the worker to the exact Vercel origin, then open the portal with `?api=https://your-worker.example.com`. The Express `/pair` endpoint and all WhatsApp sessions remain on the persistent worker.

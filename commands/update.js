@@ -291,6 +291,7 @@ export async function updateCommand(ctx) {
 
         await sock.sendMessage(chatId, {
             text: `_🚀 ${config.bot.name} UPDATE_\n\n_Inasafisha mabaki na kupakua sasisho..._`
+        });
 
         fs.removeSync(workDir);
         fs.ensureDirSync(stageDir);
